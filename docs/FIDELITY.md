@@ -121,7 +121,6 @@ precision, or establish packaged/native UI or database acceptance.
 * The original crashed during the crawl after `Modify Last Transaction Date`; 16 more windows (Interface Setting, Groups, Users, Session Monitor ...) are not captured yet.
 * The window height of response windows: measured factor 0.924 of the height in units (Login 234 px, Select Format 306 px), the reason is unknown.
 * Dropdown menu pixel metrics (width, padding) were approximated from screenshots; the crawler does not open dropdowns.
-* One menu caption: the original shows "Sale And Return " where `m_entry` has "Sale And Return (One Category)" (changed by a script path not yet found).
 * Data-dependent screens need real data in the rebuild's database.
 
 ## The 50 DataWindow retrieves that fail on PostgreSQL (checked against the original's database, 2026-11-03)
@@ -296,7 +295,6 @@ then changes the name and saves; the row count for the prefix stays 1
 
 * 141 report screens are still being walked; report pixel/column parity is not
   yet asserted.
-* `LP Ledger` remains hidden; the original's show condition is not recovered.
 * `d_retailsalereturninvreport` and `d_wholesalereturninvreport` are two of the
   8 DataWindow definitions that were not recovered; sale-return invoice print
   cannot be completed without them.
@@ -304,3 +302,48 @@ then changes the name and saves; the row count for the prefix stays 1
   the live original); the clone was granted it only for the CRUD test.
 * The 62-screen control diff is captured but not yet reduced to a per-control
   change list.
+
+## 2026-11-27 settings a child menu or window changes over its parent
+
+The recovery of the original had dropped two kinds of settings: inherited menu items that only set properties in their
+`create` event, and zero / false values a child window sets over a non-zero parent. Both are now in `data/src`:
+
+* 91 menu script files: 2,529 routines added (the `create` and `destroy` events of 1,265 items). No routine that was
+  already there changed or disappeared. Unrelated differences of the newer decompiler were not taken.
+* 922 object files: 3,563 settings added (`taborder`, `controlmenu`, `x`, `y`, `minbox`, `resizable`, `fontcharset` and
+  others), 84 of them on inherited controls that had no entry before.
+
+This closes the two menu items open since 2026-11-05: the caption `Sale And Return ` and the visible
+`Reports | Sales Reports | Customer Sales | LP Ledger`. The cause was the export, not a script path or a show condition.
+It also explains the per-window menu differences measured on 2026-11-25, so the workaround
+`web/src/runtime/menu-fixes.ts` is removed: the recovered scripts set those states themselves. Three captions generated
+into `db/pg/92_menu_rights.sql` follow the original (`Receivables`, `Summary (Patient Format 2)`, `Sale And Return`);
+the script only inserts missing menu positions, so existing rows of a database keep their names.
+
+The recovered Exit entry now carries its own toolbar picture. The sheet toolbar draws one door at its end, as before,
+instead of that entry plus the door (`sheetToolbar`). Three derived criteria dialogs were regenerated
+(`derived-modal-windows.ts`).
+
+Checked locally (Node, no browser, no PostgreSQL):
+
+| Check | Before | After |
+|---|---|---|
+| Main menu against the original (`menu-parity.ts`) | 265 shown, 1 missing, 1 extra | 265 shown, 0 missing, 0 extra |
+| Unit tests | 979 pass | 979 pass |
+| Windows opened headlessly (`smoke-windows.ts`, mock database) | 2,062 of 2,062 | 2,062 of 2,062 |
+| Type check, UI inventory, six derive `--check` tools, script parse | pass | pass |
+| `File` / `Item` entries of 47 non-report screens against the original's record (mock database) | 36 screens equal | 36 screens equal |
+
+On the 47 screens, 50 entries the original lists are absent both before and after, and one grayed state differs both
+before and after; with a mock database these were not traced to a cause. Not verified: the browser pass (deferred by the
+execution policy), the PostgreSQL and Rust jobs of CI (nothing pushed), report screens, and a real database.
+
+## 2026-11-27 decompiler corrections to the if structure (commit 5cda39c1)
+
+The scripts came from a decompiler that mis-wrote nested `if` blocks (spurious valueless `return`s, inverted or lost
+`else` branches) and printed a few names wrongly. Commit `5cda39c1` merged the corrected decompile and removed the
+leftover `goto`s. An independent merge of the same corrections on 2026-11-28 gave the same text in 295 of the 305 files;
+the other 10 differed only by the `goto` cleanup, so the committed version stands.
+
+Known remaining difference, not changed: PowerBuilder evaluates both sides of a real `and` / `or`; the interpreter
+short-circuits (the scripts keep nested `if`s merged into one `and`, which relies on that).

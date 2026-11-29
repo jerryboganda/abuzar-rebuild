@@ -35,6 +35,16 @@ interface MenuLike<T> {
   children: Map<string, T>
 }
 
+/**
+ * The bar of a menu.  Every sheet's bar of the original ends with one door, which is the menu's Exit entry (`m_exit`): the
+ * UI draws that door itself, after the other buttons, so the entry is not drawn a second time among them.
+ */
+export function sheetToolbar<T extends MenuLike<T>>(menu: T, sheet: boolean): { items: { item: T; button: ToolButton }[]; door: boolean } {
+  const all = toolbarItems(menu)
+  if (!sheet) return { items: all, door: false }
+  return { items: all.filter((x) => x.button.name !== 'm_exit'), door: all.length > 0 }
+}
+
 /** the toolbar buttons of a menu tree, depth first in menu order */
 export function toolbarItems<T extends MenuLike<T>>(menu: T): { item: T; button: ToolButton }[] {
   const out: { item: T; button: ToolButton }[] = []

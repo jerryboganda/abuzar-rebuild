@@ -21,7 +21,8 @@ for (const file of sourceFiles(root)) {
   const lines = readFileSync(file, 'utf8').split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const match = /this\.shortcut\s*=\s*(\d+)/.exec(lines[i])
-    if (match) shortcuts.push({ file: file.slice(root.length + 1), line: i + 1, code: Number(match[1]) })
+    // a value without a key (0, or 256 = a modifier alone) is how a descendant menu removes the accelerator it inherits
+    if (match && Number(match[1]) % 256 !== 0) shortcuts.push({ file: file.slice(root.length + 1), line: i + 1, code: Number(match[1]) })
   }
 }
 

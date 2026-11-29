@@ -1,5 +1,5 @@
 // DOM implementation of the UiHost: windows, MDI frame, menus, controls, message boxes.
-import { toolbarItems, iconPos } from './toolbar.ts'
+import { sheetToolbar, iconPos } from './toolbar.ts'
 import type { Runtime, UiHost } from '../runtime/interp.ts'
 import { PBObject } from '../runtime/object.ts'
 import type { PBStruct } from '../runtime/object.ts'
@@ -993,11 +993,12 @@ export class WinView {
         if (this.menuSig && this.menuBar) this.renderMenuBar(menu, this.menuBar)
         this.menuSig = bar
       }
-      const items = toolbarItems(menu)
-      const sig = items.map((x) => `${x.button.name}${x.button.enabled ? 1 : 0}${x.button.space ? 's' : ''}${x.button.text}`).join('|')
+      const sheet = this.shownSheet
+      const { items, door } = sheetToolbar(menu, !!sheet)
+      const sig = items.map((x) => `${x.button.name}${x.button.enabled ? 1 : 0}${x.button.space ? 's' : ''}${x.button.text}`).join('|') + (door ? '|door' : '')
       if (sig === this.toolSig) return
       this.toolSig = sig
-      tool.style.display = items.length ? '' : 'none' // the original's frame shows no toolbar until a sheet brings its own
+      tool.style.display = items.length || door ? '' : 'none' // the original's frame shows no toolbar until a sheet brings its own
       tool.replaceChildren()
       for (const { item, button } of items) {
         if (button.space) {
@@ -1026,8 +1027,7 @@ export class WinView {
         tool.appendChild(b)
       }
       // every sheet's toolbar ends with the door: it closes the sheet (seen on every window of the original)
-      const sheet = this.shownSheet
-      if (items.length && sheet) {
+      if (door && sheet) {
         const gap = document.createElement('span')
         gap.className = 'tb-gap'
         tool.appendChild(gap)
