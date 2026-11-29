@@ -40,6 +40,7 @@ fn main() {
     let (url, training_mode) = configuration();
     configure_file_access(training_mode);
     let url = url.unwrap_or_else(|| "postgres://postgres@127.0.0.1:5432/trader".to_string());
+    std::env::set_var("DATABASE_URL", &url);
     let bind: SocketAddr = std::env::var("BIND").ok().and_then(|b| b.parse().ok()).unwrap_or_else(|| "127.0.0.1:8787".parse().unwrap());
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio runtime");
     rt.spawn(async move {
