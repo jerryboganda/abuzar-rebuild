@@ -14,8 +14,39 @@ async fn call(app: &axum::Router, path: &str, body: Value) -> (StatusCode, Value
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
+async fn get(app: &axum::Router, path: &str) -> (StatusCode, Value) {
+    let req = Request::builder().method("GET").uri(path).body(Body::empty()).unwrap();
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
 fn app() -> Option<axum::Router> {
     std::env::var("DATABASE_URL").ok().map(|u| router(AppState::new(u)))
+}
+
+#[tokio::test]
+async fn training_mode_disables_fiscalization_external_requests_and_raw_printing() {
+    let app = router(AppState::with_training_mode("postgres://127.0.0.1:1/training".into(), true));
+
+    let (status, health) = get(&app, "/api/health").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(health["training"], true);
+
+    let (status, fiscal) = call(&app, "/api/fiscal", json!({"host":"127.0.0.1","port":9111,"data":"S1"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(fiscal["ok"], false);
+    assert_eq!(fiscal["error"], "Fiscalization is disabled in training mode");
+
+    let (status, inet) = call(&app, "/api/inet", json!({"url":"http://127.0.0.1:8524/api/IMSFiscal/Get"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(inet["ok"], false);
+    assert_eq!(inet["error"], "External service requests are disabled in training mode");
+
+    let (status, printing) = call(&app, "/api/print/raw", json!({"printer":"training-test","data":""})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(printing["error"]["message"], "Raw printing is disabled in training mode");
 }
 
 #[tokio::test]

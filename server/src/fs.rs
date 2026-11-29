@@ -5,6 +5,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use axum::extract::State;
 use axum::Json;
 use base64::Engine;
 use serde::Deserialize;
@@ -142,7 +143,10 @@ pub async fn copy(Json(r): Json<CopyReq>) -> Json<Value> {
 }
 
 /// send raw bytes (TSPL / ESC-POS) to a printer queue
-pub async fn print_raw(Json(r): Json<RawReq>) -> Json<Value> {
+pub async fn print_raw(State(state): State<crate::AppState>, Json(r): Json<RawReq>) -> Json<Value> {
+    if state.training_mode {
+        return err("Raw printing is disabled in training mode");
+    }
     let bytes = match base64::engine::general_purpose::STANDARD.decode(&r.data) {
         Ok(b) => b,
         Err(e) => return err(e),

@@ -230,7 +230,10 @@ pub async fn request(req: InetReq) -> InetResp {
     }
 }
 
-pub async fn inet(_: State<AppState>, Json(req): Json<InetReq>) -> Json<InetResp> {
+pub async fn inet(State(state): State<AppState>, Json(req): Json<InetReq>) -> Json<InetResp> {
+    if state.training_mode {
+        return failed("External service requests are disabled in training mode");
+    }
     if req.url.trim().is_empty() {
         return failed("no address");
     }

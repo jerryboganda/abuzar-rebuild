@@ -136,7 +136,18 @@ async function readText(path: string): Promise<string | undefined> {
  * The data server: the desktop shell embeds it on 127.0.0.1, the Rust server serves the page itself (same origin), a plain dev server
  * has none (the mock database is used).  `?db=mock` forces the mock, `?server=<url>` names another server.
  */
-async function findServer(q: URLSearchParams): Promise<{ base: string; db: boolean } | null> {
+function showTrainingMode(): void {
+  if (document.getElementById('training-mode-banner')) return
+  const banner = document.createElement('div')
+  banner.id = 'training-mode-banner'
+  banner.setAttribute('role', 'status')
+  banner.textContent = 'TRAINING COPY - changes do not sync to production; fiscalization and raw printing are disabled'
+  banner.style.cssText =
+    'position:fixed;inset:0 0 auto;z-index:2147483647;padding:8px 16px;background:#78350f;color:#fff;text-align:center;font:600 13px Segoe UI,Arial,sans-serif;letter-spacing:.02em;box-shadow:0 2px 8px #0005;pointer-events:none'
+  document.body.appendChild(banner)
+}
+
+async function findServer(q: URLSearchParams): Promise<{ base: string; db: boolean; training: boolean } | null> {
   if (q.get('db') === 'mock') return null
   const tauri =
     !!(globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ ||
@@ -157,8 +168,8 @@ async function findServer(q: URLSearchParams): Promise<{ base: string; db: boole
       try {
         const r = await fetch(b + '/api/health', { headers: authHeaders() })
         const type = (r.headers.get('content-type') || '').toLowerCase()
-        const j = r.ok && type.includes('json') ? ((await r.json()) as { ok?: boolean; db?: boolean }) : null
-        if (j?.ok) return { base: b, db: j.db !== false }
+        const j = r.ok && type.includes('json') ? ((await r.json()) as { ok?: boolean; db?: boolean; training?: boolean }) : null
+        if (j?.ok) return { base: b, db: j.db !== false, training: j.training === true }
       } catch {
         // not reachable yet: next attempt
       }
@@ -170,13 +181,14 @@ async function findServer(q: URLSearchParams): Promise<{ base: string; db: boole
 
 async function main(): Promise<void> {
   const q = new URLSearchParams(location.search)
+  const found = await findServer(q)
+  if (found?.training) showTrainingMode()
   // the bare address opens the start page: the user picks Modern or Classic before signing in
   if (needsInterfaceChoice(q)) {
     showInterfaceChooser()
     return
   }
   setDateOrder(q.get('dateorder') === 'dmy' ? 'dmy' : q.get('dateorder') === 'mdy' ? 'mdy' : localeDateOrder()) // the short date of the machine (String(date), Date('3/11/2026'), [shortdate])
-  const found = await findServer(q)
   const server = found ? found.base : null
   const names = JSON.parse((await text('names.json')) || '{}')
   // the index of the class files that exist: names without a file are never requested (see JsonClassLoader.known)

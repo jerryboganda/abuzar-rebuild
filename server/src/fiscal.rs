@@ -70,7 +70,10 @@ pub(crate) async fn local_target(host: &str, port: u16) -> Result<SocketAddr, St
     Ok(addrs[0])
 }
 
-pub async fn fiscal(_: State<AppState>, Json(req): Json<FiscalReq>) -> Json<FiscalResp> {
+pub async fn fiscal(State(state): State<AppState>, Json(req): Json<FiscalReq>) -> Json<FiscalResp> {
+    if state.training_mode {
+        return failed("Fiscalization is disabled in training mode");
+    }
     let host = req.host.trim();
     if host.is_empty() || host.len() > 253 || req.port == 0 {
         return failed("Fiscalization machine/port is not configured");
