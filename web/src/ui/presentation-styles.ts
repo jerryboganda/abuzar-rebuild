@@ -316,7 +316,8 @@ export const PRESENTATION_CSS = `
 .modern-surface .row.sel .surface-value {background:var(--p-accent);}
 .modern-surface .row.sel .o {color:var(--p-on-accent)!important;}
 .modern-surface .surface-spacer {padding:0;border:0;}
-.modern-surface .surface-body-grid {width:auto;min-width:100%;}
+/* fit-content: an overflowing table widens the body, so sticky totals bands stay in view when the grid scrolls sideways */
+.modern-surface .surface-body-grid {width:fit-content;min-width:100%;}
 .modern-surface .surface-body-with-footer {display:flex;flex-direction:column;min-height:100%;}
 .modern-surface .surface-body-with-footer > * {flex-shrink:0;}
 .modern-surface .surface-band {position:sticky;left:0;width:100cqi;max-width:100%;padding:10px 12px;border-top:1px solid var(--p-line);background:var(--p-canvas);color:var(--p-text);}

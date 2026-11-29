@@ -108,6 +108,23 @@ export function resolveAnchors(items: readonly { editor: GridBox; anchored: Grid
   })
 }
 
+/** Whether two boxes side by side share a row: their vertical extents overlap by at least half the shorter one. */
+const sharesRow = (a: { top: number; bottom: number }, b: { top: number; bottom: number }): boolean =>
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >= 0.5 * Math.max(1, Math.min(a.bottom - a.top, b.bottom - b.top))
+
+/** Whether the snapped row edges keep every source row-sharing relation of boxes that stand side by side. */
+function keepsRows(boxes: readonly GridBox[], edges: readonly number[]): boolean {
+  const snapped = boxes.map((box) => ({ top: edges[nearest(edges, box.top)], bottom: edges[nearest(edges, box.bottom)] }))
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]
+      if (Math.min(a.right, b.right) > Math.max(a.left, b.left)) continue
+      if (sharesRow(a, b) !== sharesRow(snapped[i], snapped[j])) return false
+    }
+  }
+  return true
+}
+
 export function planGrid(boxes: readonly GridBox[]): GridPlan {
   const place = new Map<string, GridPlacement>()
   if (!boxes.length) return { columns: [], rows: 0, rowSizes: [], unit: 1, place }
@@ -119,7 +136,15 @@ export function planGrid(boxes: readonly GridBox[]): GridPlan {
   // Row edges snap within a fifth of a typical field height: two check boxes the source draws a few pixels apart in height are one
   // row (they read as a pair), while a real stagger of half a field or more keeps its rows:
   // the rows are then sized in proportion to the source distances.
-  const yEdges = snapEdges(boxes.flatMap((box) => [box.top, box.bottom]), Math.max(1, Math.min(typicalHeight * 0.2, heights[0] * 0.45)))
+  // Snapping never changes which side-by-side boxes share a row: when merging two edges would turn a minor overlap into a shared row
+  // (or the reverse), the tolerance shrinks until the source relation survives.
+  const yValues = boxes.flatMap((box) => [box.top, box.bottom])
+  let yTolerance = Math.max(1, Math.min(typicalHeight * 0.2, heights[0] * 0.45))
+  let yEdges = snapEdges(yValues, yTolerance)
+  while (yTolerance > 1 && !keepsRows(boxes, yEdges)) {
+    yTolerance = Math.max(1, yTolerance * 0.75)
+    yEdges = snapEdges(yValues, yTolerance)
+  }
   // Column edges snap within 2% of the span (two date fields the source draws a few pixels apart share their edge), widened until
   // the track count is workable.
   // (never as much as half the narrowest object: its own two edges stay two edges)

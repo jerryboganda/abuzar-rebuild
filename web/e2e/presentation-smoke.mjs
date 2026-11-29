@@ -46,29 +46,54 @@ const visibleContrast = (form) => form.evaluate((root) => {
     return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
   }).reduce((total, value, index) => total + value * [.2126, .7152, .0722][index], 0)
   return [...root.querySelectorAll('.ttl,legend,.window-option span,.window-caption,.window-field label .ctl,.entry-control.st,.entry-order span,input,textarea,select,button,.surface-label,.surface-suffix,.surface-group-caption,.surface-help,.surface-required,.surface-value,.surface-band dt,.surface-band [role=textbox],th,.surface-status,.strip .t,.presentation-lookup h2,.presentation-lookup p,.lookup-search,.lookup-details summary,.lookup-details dt,.lookup-details dd,.lookup-grid-wrap td>span,.dw-choice-popup [role=option],.presentation-settings h2,.presentation-settings p,.presentation-settings label,.page [data-obj]')]
-    .filter((element) => element.getClientRects().length > 0).map((element) => {
+    // check boxes and radio buttons carry no text (their value is "on"): their labels are measured instead
+    .filter((element) => element.getClientRects().length > 0 && !element.matches('input[type=checkbox],input[type=radio]')).map((element) => {
       let ancestor = element
       let background = getComputedStyle(ancestor).backgroundColor
-      while (rgba(background)[3] === 0 && ancestor.parentElement) {
+      // a gradient background (primary buttons) paints over the background colour: measure against its colour stops
+      const gradientStops = (node) => {
+        const image = getComputedStyle(node).backgroundImage
+        return image && image.includes('gradient(') ? (image.match(/rgba?\([^)]*\)/g) || []).filter((stop) => (rgba(stop)[3] ?? 1) === 1) : []
+      }
+      let stops = gradientStops(ancestor)
+      while (!stops.length && rgba(background)[3] === 0 && ancestor.parentElement) {
         ancestor = ancestor.parentElement
         background = getComputedStyle(ancestor).backgroundColor
+        stops = gradientStops(ancestor)
       }
-      const foreground = luminance(getComputedStyle(element).color), back = luminance(background)
-      const ratio = (Math.max(foreground, back) + .05) / (Math.min(foreground, back) + .05)
+      const foreground = luminance(getComputedStyle(element).color)
+      const contrastWith = (color) => {
+        const back = luminance(color)
+        return (Math.max(foreground, back) + .05) / (Math.min(foreground, back) + .05)
+      }
+      const backgrounds = stops.length ? stops : [background]
+      const ratios = backgrounds.map(contrastWith)
+      const ratio = Math.min(...ratios)
+      background = backgrounds[ratios.indexOf(ratio)]
       // the weakest element, so a failure names what to fix
       if (!window.__lowestContrast || ratio < window.__lowestContrast.ratio) {
         window.__lowestContrast = { ratio, element: `${element.tagName.toLowerCase()}.${[...element.classList].join('.')}`,
-          text: (element.textContent || element.value || '').trim().slice(0, 40), color: getComputedStyle(element).color, background }
+          text: (element.textContent || element.value || '').trim().slice(0, 40), color: getComputedStyle(element).color, background,
+          inline: element.style.color, pText: getComputedStyle(element).getPropertyValue('--p-text'),
+          theme: element.closest('[data-theme]')?.dataset.theme, focused: element.contains(document.activeElement), classes: element.parentElement?.className }
       }
       return ratio
     })
 })
 const lowestContrast = (page) => page.evaluate(() => { const lowest = window.__lowestContrast; window.__lowestContrast = null; return JSON.stringify(lowest) })
 
+// the classic frame has an Appearance button on its menu bar; the Modern shell opens Appearance from its user menu
+async function openAppearance(page) {
+  const button = page.getByRole('button', { name: 'Appearance', exact: true })
+  if (await button.count()) return button.click()
+  await page.locator('.presentation-header .mh-user').click()
+  await page.getByRole('menuitem', { name: 'Appearance?', exact: true }).click()
+}
+
 async function capturePrintSettings(page, output) {
   const cases = []
   const dialog = page.locator('.presentation-settings')
-  const open = () => page.getByRole('button', { name: 'Appearance', exact: true }).click()
+  const open = () => openAppearance(page)
   await page.setViewportSize({ width: 1366, height: 768 })
   await open()
   const saved = await dialog.locator('select[name=theme],select[name=density],select[name=textSize]').evaluateAll((fields) =>
@@ -384,12 +409,30 @@ async function captureDerivedModalWindows(page, output, names = representativeMo
         return root.scrollWidth <= root.clientWidth + 1 && bounds.left >= 0 && bounds.right <= innerWidth + .5 &&
           bounds.top >= 0 && bounds.bottom <= innerHeight + .5
       }), `${name}/${width}: generated dialog reflows inside the viewport`)
+      // the window's open script (its settings read answered) and the appearance above re-lay the dialog out after it opens: wait
+      // until its content size holds for a few frames, so a field is not moved after its focus scrolled it into view
+      await form.evaluate((root) => new Promise((done) => {
+        const client = root.querySelector('.client') ?? root
+        let last = '', stable = 0, frames = 0
+        const tick = () => {
+          const size = `${client.scrollWidth}x${client.scrollHeight}/${client.clientWidth}x${client.clientHeight}`
+          stable = size === last ? stable + 1 : 0; last = size
+          if (stable >= 5 || ++frames > 120) done(); else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }))
+      // the dialog (or its open script, once its settings read is answered) focused a field before the appearance above was applied:
+      // focusing an already focused field does not scroll, so each control is reached from no focus, as a user tabbing in would
       for (const control of await form.locator('input:visible:not(:disabled),select:visible:not(:disabled),button:visible:not(:disabled),.surface-value:visible').all()) {
+        await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
         await control.focus()
-        expect(await control.evaluate((element) => {
+        const revealed = await control.evaluate((element) => {
           const bounds = element.getBoundingClientRect()
-          return bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.top >= 0 && bounds.bottom <= innerHeight + 1
-        }), `${name}/${width}: keyboard focus reveals fields and actions`)
+          return { ok: bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.top >= 0 && bounds.bottom <= innerHeight + 1,
+            control: `${element.tagName.toLowerCase()}#${element.id}.${[...element.classList].join('.')}`,
+            bounds: [bounds.left, bounds.top, bounds.right, bounds.bottom].map(Math.round).join(','), viewport: `${innerWidth}x${innerHeight}` }
+        })
+        expect(revealed.ok, `${name}/${width}: keyboard focus reveals fields and actions (${revealed.control} at ${revealed.bounds} in ${revealed.viewport})`)
       }
       const contrast = await visibleContrast(form)
       const minimumContrast = contrast.length ? Math.min(...contrast) : 21
@@ -503,22 +546,36 @@ async function captureCriteriaWindows(page, output, surfaces = CRITERIA_WINDOW_S
             return f.view.ctlViews.get(f.window.children.get(name)).el.contains(document.activeElement)
           }, order[0]), `${surface.name}/${width}: keyboard traversal wraps within the modal in source order`)
         }
-        for (const control of await form.locator('input:visible:not(:disabled),select:visible:not(:disabled),button:visible:not(:disabled),.surface-value:visible').all()) {
-          await control.focus()
-          assert.ok(await control.evaluate((element) => {
+        // Focusing a field may replace a sibling with its editor: hold the elements themselves and skip any that were replaced.
+        for (const control of await form.locator('input:visible:not(:disabled),select:visible:not(:disabled),button:visible:not(:disabled),.surface-value:visible').elementHandles()) {
+          if (!await control.evaluate((element) => element.isConnected && element.checkVisibility())) continue
+          try { await control.focus() } catch (error) {
+            if (/not attached/.test(error.message)) continue
+            throw error
+          }
+          const reveal = await control.evaluate((element) => {
             const bounds = element.getBoundingClientRect()
-            return bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.top >= 0 && bounds.bottom <= innerHeight + 1
-          }), `${surface.name}/${width}: keyboard focus reveals fields and actions`)
-          assert.ok(await control.evaluate((element) => !element.matches('.ctl:focus-visible') ||
-            getComputedStyle(element).outlineStyle === 'solid' && parseFloat(getComputedStyle(element).outlineWidth) >= 2),
-          `${surface.name}/${width}: Modern native controls retain their focus outline independently of Classic styles`)
+            // A control larger than the viewport (a list box at 200%) cannot fit: its start edge must then be in view.
+            const axis = (start, end, size) => end - start > size ? start >= 0 && start <= size - 40 : start >= 0 && end <= size + 1
+            return { ok: axis(bounds.left, bounds.right, innerWidth) && axis(bounds.top, bounds.bottom, innerHeight),
+              element: `${element.tagName}.${element.className}[${element.closest('[data-obj]')?.dataset.obj ?? ''}] focused=${document.activeElement === element} active=${document.activeElement?.tagName}.${document.activeElement?.className}`,
+              bounds: [bounds.left, bounds.top, bounds.right, bounds.bottom].map(Math.round), viewport: [innerWidth, innerHeight] }
+          })
+          assert.ok(reveal.ok, `${surface.name}/${width}: keyboard focus reveals fields and actions: ${JSON.stringify(reveal)}`)
+          const ring = await control.evaluate((element) => ({ ok: !element.matches('.ctl:focus-visible') ||
+            getComputedStyle(element).outlineStyle === 'solid' && parseFloat(getComputedStyle(element).outlineWidth) >= 2,
+          element: `${element.tagName}.${element.className} ${getComputedStyle(element).outlineStyle} ${getComputedStyle(element).outlineWidth}` }))
+          assert.ok(ring.ok, `${surface.name}/${width}: Modern native controls retain their focus outline independently of Classic styles: ${ring.element}`)
         }
         const contrast = Math.min(...await visibleContrast(form))
-        assert.ok(contrast >= 4.5, `${surface.name}/${width}: criteria dialog text contrast (${contrast})`)
+        assert.ok(contrast >= 4.5, `${surface.name}/${width}: criteria dialog text contrast (${contrast}) ${await lowestContrast(page)}`)
         await form.evaluate((root) => { root.scrollTop = 0 })
         if (surface.name === 'w_sale_replace_custref') {
           assert.ok(await form.evaluate((root) => {
-            const close = root.querySelector('.tbar .cls').getBoundingClientRect()
+            // no title-bar close box without the source ControlMenu; when present it must not cover the fields
+            const box = root.querySelector('.tbar .cls')
+            if (!box) return true
+            const close = box.getBoundingClientRect()
             const content = root.querySelector('.window-fields').getBoundingClientRect()
             return close.bottom <= content.top
           }), `${surface.name}/${width}: the untitled dialog's close button never covers its field or source instructions`)
@@ -576,6 +633,8 @@ async function checkItemSelectionInput(page) {
     await page.waitForFunction(() => window.criteriaWindowPreview.window.children.get('lb_selected').props.get('_selected') === 1)
     await selected.locator('option').filter({ hasText: 'Alpha synthetic item' }).dblclick()
     await total(1)
+    await page.waitForFunction(() => document.querySelectorAll('.presentation-modern-dialog[open]>.modern-window .window-list select option').length === 1,
+      null, { timeout: 5000 })
     assert.deepEqual(await selected.locator('option').allTextContents(), ['Charlie synthetic item'],
       'Real native-list double-click removes only the chosen item')
     assert.deepEqual(await page.evaluate(() => {
@@ -897,7 +956,8 @@ async function checkNativeDateInput(page, names = ['w_arg_sdate', 'w_arg_sdate_n
       })
       assert.equal(await start.inputValue(), '30/02/2024', `${name}: actual invalid typing remains recoverable`)
       assert.equal(await start.getAttribute('aria-invalid'), 'true')
-      const border = await start.evaluate((input) => {
+      // The Modern field animates its border colour (0.15 s): compare the settled colour.
+      const settled = () => start.evaluate((input) => {
         const probe = document.createElement('span')
         probe.style.color = 'var(--p-danger)'
         input.parentElement.append(probe)
@@ -905,6 +965,11 @@ async function checkNativeDateInput(page, names = ['w_arg_sdate', 'w_arg_sdate_n
         probe.remove()
         return result
       })
+      let border = await settled()
+      for (let attempt = 0; attempt < 10 && border[0] !== border[1]; attempt++) {
+        await page.waitForTimeout(50)
+        border = await settled()
+      }
       assert.equal(border[0], border[1], `${name}: the native error border overrides the normal input border`)
       await page.emulateMedia({ forcedColors: 'active' })
       assert.equal(await start.evaluate((input) => getComputedStyle(input).borderTopStyle), 'dashed',
@@ -1640,8 +1705,9 @@ try {
   await page.goto(origin + '/presentation.html')
   await page.waitForFunction(() => window.presentationFixtureReady)
   // Accessibility of the generated Modern dialogs on its own (CI runs it as a separate step so a failure elsewhere cannot hide it).
+  // Window names after the flag (argv[5..]) narrow it to those dialogs, a development aid.
   if (process.argv[4] === '--accessibility-only') {
-    const names = representativeModalWindows()
+    const names = process.argv.length > 5 ? process.argv.slice(5) : representativeModalWindows()
     await page.evaluate(async (names) => { window.derivedFilter = names; await window.runDerivedChecks() }, names)
     const failures = []
     try { await captureDerivedModalWindows(page, output, names, failures) } catch (error) { failures.push(String(error?.message ?? error)) }
@@ -2569,6 +2635,7 @@ try {
       return { visible: within(rect) && (!text || within(text)), focused: document.activeElement === input,
         outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
         fontSize: parseFloat(style.fontSize), captionBefore: !text || text.right <= rect.left,
+        captionRight: text?.right, boxLeft: rect.left,
         label: input.getAttribute('aria-labelledby'), width: rect.width, height: rect.height,
         popupVisible: !!popupBox && within(popupBox),
         popupWidthCorrect: !!popupBox && Math.abs(popupBox.width - Math.min(rect.width * percent / 100, innerWidth - 8)) < 1,
@@ -2711,8 +2778,12 @@ try {
       `${name}: the complete dialog has an accessible name`)
     const input = form.locator('input')
     const close = form.getByRole('button', { name: 'Close window', exact: true })
-    await close.focus()
-    await page.keyboard.press('Tab')
+    // The title-bar close box exists only with the source ControlMenu (dom-ui, 2026-11-23); without it focus starts at the field.
+    const hasClose = await close.count() > 0
+    if (hasClose) {
+      await close.focus()
+      await page.keyboard.press('Tab')
+    } else await input.focus()
     assert.ok(await input.evaluate((element) => document.activeElement === element), `${name}: header focus enters the field`)
     await page.keyboard.press('Tab')
     assert.ok(await form.locator('.window-actions button').first().evaluate((element) => document.activeElement === element), `${name}: field focus enters the first action`)
@@ -2725,7 +2796,7 @@ try {
       await page.keyboard.press('Tab')
       const focus = await form.evaluate((root, [field, closer]) => ({ inside: root.contains(document.activeElement),
         field: document.activeElement === field, close: document.activeElement === closer }),
-      [await input.elementHandle(), await close.elementHandle()])
+      [await input.elementHandle(), hasClose ? await close.elementHandle() : null])
       assert.ok(focus.inside && !focus.close, `${name}: forward focus stays in the modal's controls`)
       wrapped = focus.field
     }
@@ -2766,7 +2837,7 @@ try {
       assert.equal(await surface.evaluate((root) => getComputedStyle(root).fontSize), `${14 * scale / 100}px`)
       const snapshot = await surface.ariaSnapshot()
       assert.match(snapshot.split('\n').slice(0, 20).join('\n'), name === 'd_agingintervaldetail' ? /gridcell "Sr\. No\. 1"/
-        : grid ? /gridcell "Name Synthetic name 1"/ : /textbox "Name:"/)
+        : grid ? /gridcell "Name Synthetic name 1"/ : /textbox "Name:?"/)
       if (!grid) {
         if (!(await surface.evaluate((root) => root.scrollWidth <= root.clientWidth))) surfaceFailures.push(`${name}/${theme}/${scale}/${width}: form overflow`)
       } else {
@@ -2886,7 +2957,7 @@ try {
         assert.equal(await form.locator('[data-entry-control="tab_retrieve.tabpage_detail.dw_detail"] .surface-value').count(), 11)
         await capture('Detail')
         await page.evaluate(() => window.presentationContactCardPreview.edit('title'))
-        await form.getByRole('combobox', { name: 'Title:', exact: true }).selectOption({ label: 'M/S' })
+        await form.getByRole('combobox', { name: /^Title:?$/ }).selectOption({ label: 'M/S' })
         await page.waitForFunction(() => window.presentationContactCardPreview.model.getItem(1, 'title') === 'M/S')
         await page.evaluate(() => window.presentationContactCardPreview.edit('address'))
         const textarea = form.locator('textarea.surface-editor')
@@ -2997,7 +3068,7 @@ try {
               await page.keyboard.press('Space')
               await page.waitForFunction(() => document.querySelector('.entry-form [data-obj=autocheck]')?.getAttribute('aria-checked') === 'true')
               assert.deepEqual(await changes(), ['Y', 'N', 'Y', 'N', 'Y'], 'Semantic Space submits exactly one change after pointer editing')
-              assert.match(await form.ariaSnapshot(), /checkbox "Auto Check:" \[checked\]/)
+              assert.match(await form.ariaSnapshot(), /checkbox "Auto Check:?" \[checked\]/)
               await page.evaluate(() => {
                 const f = window.presentationSingleEntryPreview
                 f.checkboxSourceSequence = f.detail.def.objects.find((object) => object.name === 'autocheck').tabsequence
@@ -3432,7 +3503,9 @@ try {
             return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth
           }), `${name}/${width}: every focused control remains visible`)
         }
-        await form.getByRole('button', { name: 'Close window', exact: true }).click()
+        // without the source ControlMenu there is no title-bar close box (dom-ui, 2026-11-23): the source OK closes it
+        const closeBox = form.getByRole('button', { name: 'Close window', exact: true })
+        await (await closeBox.count() ? closeBox : form.locator('.window-actions button').first()).click()
         await form.waitFor({ state: 'detached' })
       }
     }
@@ -3464,7 +3537,12 @@ try {
           const clicksBeforeTab = await page.evaluate(() => window.presentationCalculatorPreview.events.filter(
             (event) => event.target === window.presentationCalculatorPreview.control && event.event === 'clicked').length)
           await page.evaluate(() => window.presentationCalculatorPreview.control.n_setcolumn('rate'))
+          await page.waitForFunction(() => {
+            const f = window.presentationCalculatorPreview
+            return f.model.col === f.model.colIndex('rate') + 1 && !f.dw.scheduled && !f.dw.rendering
+          })
           await form.locator('[data-obj=name]').focus()
+          await page.waitForFunction(() => !!document.activeElement?.closest('[data-obj=name]'))
           await page.keyboard.press('Tab')
           await page.waitForFunction(() => {
             const f = window.presentationCalculatorPreview
@@ -3498,7 +3576,7 @@ try {
           })
           assert.equal(radioStyle.fontSize, `${14 * scale / 100}px`, 'Radio glyphs inherit the selected text size')
           assert.ok(Math.abs(radioStyle.width - 14 * scale / 100 * 1.1) < 1, 'Radio glyphs grow with text rather than keeping the browser default size')
-          assert.equal(radioStyle.focusColor, theme === 'dark' ? 'rgb(156, 201, 255)' : 'rgb(9, 90, 198)',
+          assert.equal(radioStyle.focusColor, theme === 'dark' ? 'rgb(79, 184, 178)' : 'rgb(15, 107, 111)',
             'Radio focus uses the current theme accent instead of a legacy system highlight')
           await form.screenshot({ path: resolve(output, `${name}-choices-${theme}-${scale}-${width}.png`) })
           await page.keyboard.press('Tab')
@@ -3575,7 +3653,7 @@ try {
   await page.locator('.modern-entry-window .surface-editor').fill('Synthetic appearance draft')
   assert.equal(await page.locator('.modern-entry-window .surface-editor').inputValue(), 'SYNTHETIC APPEARANCE DRAFT',
     'The appearance draft follows the source uppercase rule before settings change')
-  await page.getByRole('button', { name: 'Appearance', exact: true }).click()
+  await openAppearance(page)
   for (const name of ['Next sign-in interface', 'Theme', 'Density', 'Text size', 'Print layout']) {
     assert.equal(await page.getByRole('combobox', { name, exact: true }).count(), 1, `Explicit accessible name for ${name}`)
   }
@@ -3595,7 +3673,7 @@ try {
   await page.evaluate(() => window.presentationEntryPreview.close())
   assert.equal(await page.locator('.modern-surface').first().evaluate((root) => getComputedStyle(root).fontSize), '28px',
     'Saved appearance settings reach live Modern DataWindow surfaces')
-  await page.getByRole('button', { name: 'Appearance', exact: true }).click()
+  await openAppearance(page)
   await page.screenshot({ path: resolve(output, 'appearance-dark-200.png') })
   await page.getByRole('button', { name: 'Save settings', exact: true }).focus()
   await page.keyboard.press('Tab')

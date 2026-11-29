@@ -90,7 +90,11 @@ export async function checkWindowSurfaces(fixture, check, settle) {
     check(input.getClientRects().length === 0, `${definition.name}: original runtime visibility reaches the reflowed input`)
     control.pbSet('visible', true)
     f.window.props.set('preventClose', true)
-    f.view.el.querySelector('.cls').click()
+    check(!!f.view.el.querySelector('.tbar .cls') === (f.window.props.get('controlmenu') === true),
+      `${definition.name}: the title-bar close box follows the source ControlMenu`)
+    // Without ControlMenu there is no close box; the same user-close path (CloseQuery first) is driven directly.
+    if (f.view.el.querySelector('.tbar .cls')) f.view.el.querySelector('.tbar .cls').click()
+    else void fixture.rt.closeWindowByUser(f.window)
     await settle()
     check(f.view.el.isConnected && input.value === '12', `${definition.name}: cancelled CloseQuery retains the window and input`)
     f.window.props.set('preventClose', false)

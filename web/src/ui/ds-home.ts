@@ -199,7 +199,7 @@ export const HOME_CSS = `
 .ds-btn.ghost {border-color:transparent;background:transparent;min-height:32px;padding:0 10px;color:var(--p-muted);}
 .ds-btn.ghost:hover {background:var(--p-sunk);color:var(--p-text);}
 .ds-btn:active {transform:scale(.97);}
-.ds-btn.primary {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);box-shadow:0 6px 18px var(--p-glow);}
+.ds-btn.primary {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);box-shadow:0 6px 18px var(--p-glow);}
 .ds-card {background:var(--p-surface);border:1px solid var(--p-hair);border-radius:14px;box-shadow:var(--p-shadow);min-width:0;transition:box-shadow .25s,transform .25s,border-color .25s;}
 .ds-lift:hover {transform:translateY(-3px);box-shadow:0 14px 40px rgb(16 24 32 / .14);border-color:var(--p-line);}
 .ds-card-h {display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--p-hair);flex-wrap:wrap;}

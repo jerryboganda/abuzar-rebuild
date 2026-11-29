@@ -25,6 +25,7 @@ export const DESIGN_CSS = `
 .presentation-ui {font:calc(14px * var(--p-scale)) / 1.5 var(--p-font);-webkit-font-smoothing:antialiased;background:var(--p-canvas);}
 .presentation-ui .presentation-stage,.presentation-ui .presentation-work,.presentation-ui .mdi-client {background:var(--p-canvas)!important;}
 .presentation-ui .presentation-stage {color:var(--p-text);font:inherit;}
+.presentation-ui .presentation-stage .pbwin:not(.modern-window):not(.modern-entry-window) {color:#000;}
 
 .presentation-ui :focus-visible,.mh-palette :focus-visible,.mh-popover :focus-visible,.presentation-settings :focus-visible {outline:2.5px solid var(--p-accent);outline-offset:2px;}
 .mh-context :focus-visible {outline-color:var(--p-chrome-text);}
@@ -44,7 +45,7 @@ export const DESIGN_CSS = `
 .presentation-compatibility-dialog[open] .pbwin,.presentation-settings[open],.presentation-dialog[open] {animation:ds-pop .24s var(--p-spring);}
 .presentation-ui .mh-context .mh-dot {animation:ds-pulse 2s infinite;}
 @media (prefers-reduced-motion:reduce){
-  .presentation-ui *,.presentation-ui *::before,.presentation-ui *::after,.mh-palette,.mh-popover,.presentation-settings,.presentation-compatibility-dialog *,.ds-boot *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .presentation-ui *,.presentation-ui *::before,.presentation-ui *::after,.mh-palette,.mh-popover,.presentation-settings,.presentation-compatibility-dialog *,.ds-boot *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 }
 
 /* ---------- context bar: ambient glow and brand (mockup .ctx) ---------- */
@@ -105,7 +106,7 @@ export const DESIGN_CSS = `
 .presentation-ui .mh-toolbar .tb {gap:6px;padding:6px 10px;border-radius:8px;font:500 calc(14px * var(--p-scale)) var(--p-font);transition:background .15s,box-shadow .2s,transform .1s;}
 .presentation-ui .mh-toolbar .tb:active:not(:disabled) {transform:scale(.95);}
 .presentation-ui .mh-toolbar .tb:hover:not(:disabled) {box-shadow:0 1px 3px rgb(0 0 0 / .12);}
-.presentation-ui .mh-toolbar .tb.mh-primary {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));box-shadow:0 4px 14px var(--p-glow);}
+.presentation-ui .mh-toolbar .tb.mh-primary {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));box-shadow:0 4px 14px var(--p-glow);}
 .presentation-ui .mh-toolbar .tb.mh-primary:disabled {background:var(--p-sunk);color:var(--p-muted);box-shadow:none;opacity:1;}
 .presentation-ui .mh-toolbar .tb:disabled {opacity:.36;}
 .mh-toolbar .mh-pos {font:12px var(--p-mono);color:var(--p-muted);padding:0 8px;white-space:nowrap;}
@@ -140,7 +141,7 @@ export const DESIGN_CSS = `
 .presentation-ui .ds-home-bar .tb {display:flex;align-items:center;gap:6px;border:0;background:none;padding:6px 10px;border-radius:8px;cursor:pointer;color:var(--p-text);font:500 calc(14px * var(--p-scale)) var(--p-font);transition:background .15s,box-shadow .2s,transform .1s;}
 .presentation-ui .ds-home-bar .tb:hover {background:var(--p-sunk);}
 .presentation-ui .ds-home-bar .tb:active {transform:scale(.95);}
-.presentation-ui .ds-home-bar .tb.mh-primary {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));color:var(--p-on-accent);box-shadow:0 4px 14px var(--p-glow);}
+.presentation-ui .ds-home-bar .tb.mh-primary {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));color:var(--p-on-accent);box-shadow:0 4px 14px var(--p-glow);}
 .presentation-ui.ds-home-on .toolbar.mh-toolbar {display:none!important;}
 .presentation-ui .mdi-client > .ds-home-host {z-index:100000;}
 /* the frame's menus open over the Home page and over every sheet (sheets climb in z-index each time one is activated) */
@@ -188,13 +189,13 @@ export const DESIGN_CSS = `
 .ds-nothing .ds-i {width:56px;height:56px;color:var(--p-line);margin-bottom:8px;}
 .ds-nothing h2 {color:var(--p-text);margin:4px 0;font-size:20px;}
 .ds-nothing kbd {font:500 .72em var(--p-mono);border:1px solid var(--p-line);border-bottom-width:2px;border-radius:5px;padding:0 5px;}
-.ds-nothing .ds-btn.primary {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);margin-top:8px;}
+.ds-nothing .ds-btn.primary {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);margin-top:8px;}
 .mh-shortcuts {padding:0;}
 .mh-shortcuts h2 {font-size:17px;margin:0;padding:18px 20px 6px;}
 .mh-shortcuts .mh-keys {display:grid;grid-template-columns:auto 1fr;gap:8px 18px;padding:12px 20px;max-height:60vh;overflow:auto;font-size:13px;}
 .mh-shortcuts .mh-keys kbd {justify-self:start;font:500 .78em var(--p-mono);border:1px solid var(--p-line);border-bottom-width:2px;border-radius:5px;padding:0 6px;color:var(--p-muted);background:var(--p-surface);}
 .mh-shortcuts .mh-palette-foot {justify-content:flex-end;}
-.mh-shortcuts .mh-close {min-height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--p-accent);background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));color:var(--p-on-accent);font:500 14px var(--p-font);cursor:pointer;}
+.mh-shortcuts .mh-close {min-height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--p-accent);background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));color:var(--p-on-accent);font:500 14px var(--p-font);cursor:pointer;}
 /* ---------- window tabs ---------- */
 .presentation-ui .presentation-tabs {gap:4px;padding:8px 16px 0;background:var(--p-canvas);border-bottom:1px solid var(--p-hair);scrollbar-width:none;}
 .presentation-ui .presentation-tab>[role=tab] {display:inline-flex;align-items:center;gap:8px;padding:7px 6px 7px 12px;border-radius:9px 0 0 0;}
@@ -245,6 +246,7 @@ export const DESIGN_CSS = `
 .modern-surface .surface-field:focus-within > .surface-value,.modern-surface .surface-field > .surface-value:focus,.modern-surface input.surface-editor:focus {
   outline:none;border-color:var(--p-accent)!important;box-shadow:0 0 0 4px var(--p-glow);
 }
+.modern-surface .surface-field > .surface-value:focus-visible,.modern-surface input.surface-editor:focus-visible {outline:2px solid var(--p-accent);outline-offset:-2px;}
 .modern-surface .surface-field > .surface-value:not(.editable):not(.surface-choice):not([role=button]) {background:var(--p-sunk);border-radius:8px;color:var(--p-muted);}
 /* dark: the sunk tone is next to the surface tone, so a read-only field is recessed below the canvas with a hairline instead (it read as an editable box) */
 :is([data-theme=dark] .modern-surface,.modern-surface[data-theme=dark]) .surface-field > .surface-value:not(.editable):not(.surface-choice):not([role=button]):not(.simplified-summary *) {background:var(--p-canvas);border-color:var(--p-hair)!important;}
@@ -267,10 +269,12 @@ export const DESIGN_CSS = `
 /* check boxes of a form: a real box with its caption (the generic "field under its caption" rule made the box a thin bar), without
    the frame of a text field */
 .modern-surface .surface-field > .surface-value.surface-toggle {display:flex!important;align-items:center;gap:10px;border:0!important;background:transparent!important;box-shadow:none!important;padding-inline:0!important;}
-.modern-surface .surface-toggle .cbx {flex:none;display:inline-block;width:18px;height:18px;border:1.5px solid var(--p-faint);border-radius:5px;background:var(--p-surface);transition:background .15s,border-color .15s;}
+.modern-surface .surface-toggle .cbx {flex:none;display:inline-block;width:max(18px,1.25em);height:max(18px,1.25em);border:1.5px solid var(--p-faint);border-radius:5px;background:var(--p-surface);transition:background .15s,border-color .15s;}
 .modern-surface .surface-toggle:hover .cbx {border-color:var(--p-accent);}
 .modern-surface .surface-toggle .cbx.on {background:var(--p-accent);border-color:var(--p-accent);}
 .modern-surface .surface-toggle:focus-visible {outline:2px solid var(--p-accent);outline-offset:2px;border-radius:6px;}
+/* a Code 39 barcode is drawn at its source size; in a Modern field it fills the field's width at a label's height (the source box clips it in Classic) */
+.modern-surface .surface-value > svg.dw-barcode {display:block;width:100%;height:2.25em;}
 /* read-only cells of a grid are plain text on the row (the sunk box of a read-only form field made rows look patchy) */
 .modern-surface td.surface-field > .surface-value:not(.editable):not(.surface-choice):not([role=button]) {background:transparent!important;border-radius:0;}
 /* a list page whose Find DataWindow holds no row (the original shows no box either) keeps no empty frame */
@@ -387,15 +391,15 @@ export const DESIGN_CSS = `
 :is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input[type=radio]:not(.window-embedded *) {border-radius:50%;}
 :is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input[type=checkbox]:not(.window-embedded *) {border-radius:5px;}
 :is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input:is([type=radio],[type=checkbox]):hover:not(:disabled) {border-color:var(--p-accent);}
-:is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input:is([type=radio],[type=checkbox]):checked {border-color:var(--p-accent);background:var(--p-accent);}
+:is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input:is([type=radio],[type=checkbox]):checked {border-color:var(--p-accent);background:var(--p-accent);color:var(--p-on-accent);}
 :is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input[type=radio]:checked::after {content:"";width:8px;height:8px;border-radius:50%;background:var(--p-on-accent);}
 :is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input[type=checkbox]:checked::after {content:"";width:10px;height:5px;border:solid var(--p-on-accent);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);}
 :is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input:is([type=radio],[type=checkbox]):disabled {opacity:.45;cursor:not-allowed;}
 .modern-window .window-option {gap:10px;}
 .modern-window .window-option {padding-inline:6px!important;margin-inline:-6px;}
-:is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input:is([type=radio],[type=checkbox]):focus-visible {outline:none!important;box-shadow:0 0 0 3px var(--p-glow);}
+:is(.modern-window,.modern-entry-window) :is(.window-option,label.ctl) input:is([type=radio],[type=checkbox]):focus-visible {outline:2px solid var(--p-accent)!important;outline-offset:2px;box-shadow:0 0 0 4px var(--p-glow);}
 /* a dialog without a default button still shows which button accepts it (the look only: the keys stay the source's) */
-.modern-window .window-actions:not(:has(button.default)) button:first-child:not(:disabled) {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
+.modern-window .window-actions:not(:has(button.default)) button:first-child:not(:disabled) {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
 /* a tab control inside a dialog carries the design's surfaces: no white page, light frame or clipped grid of the original */
 .modern-window .tabctl.window-embedded {background:transparent!important;color:var(--p-text)!important;color-scheme:inherit;}
 /* more tabs than fit: the strip fades at its right edge, so a cut caption reads as "more this way" (it scrolls sideways) */
@@ -422,7 +426,7 @@ export const DESIGN_CSS = `
 .modern-window .tabctl.window-embedded input:is([type=checkbox],[type=radio]) {appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0 6px 0 0;flex:none;display:inline-grid;place-content:center;vertical-align:middle;border:1.5px solid var(--p-faint);background:var(--p-surface);cursor:pointer;}
 .modern-window .tabctl.window-embedded input[type=radio] {border-radius:50%;}
 .modern-window .tabctl.window-embedded input[type=checkbox] {border-radius:4px;}
-.modern-window .tabctl.window-embedded input:is([type=checkbox],[type=radio]):checked {border-color:var(--p-accent);background:var(--p-accent);}
+.modern-window .tabctl.window-embedded input:is([type=checkbox],[type=radio]):checked {border-color:var(--p-accent);background:var(--p-accent);color:var(--p-on-accent);}
 .modern-window .tabctl.window-embedded input[type=radio]:checked::after {content:"";width:6px;height:6px;border-radius:50%;background:var(--p-on-accent);}
 .modern-window .tabctl.window-embedded input[type=checkbox]:checked::after {content:"";width:8px;height:4px;border:solid var(--p-on-accent);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);}
 .modern-window .tabctl.window-embedded input:is([type=checkbox],[type=radio]):disabled {opacity:.45;}
@@ -453,9 +457,9 @@ export const DESIGN_CSS = `
 .modern-window .tabctl.window-embedded button.ctl {background:var(--p-surface)!important;color:var(--p-text)!important;border:1px solid var(--p-line)!important;border-radius:8px;}
 /* drop-downs of a tab page are drawn by the theme, enabled or not (the native disabled widget was a light grey box in the dark theme) */
 .modern-window .tabctl.window-embedded .pb-dropdown select {appearance:none;-webkit-appearance:none;opacity:1!important;padding:0 16px 0 6px!important;font:500 12px/1.2 var(--p-font)!important;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%238a98a6' stroke-width='1.6'/%3E%3C/svg%3E")!important;background-position:right 4px center!important;background-size:8px 6px!important;background-repeat:no-repeat!important;}
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%23636f7a' stroke-width='1.6'/%3E%3C/svg%3E")!important;background-position:right 4px center!important;background-size:8px 6px!important;background-repeat:no-repeat!important;}
 .modern-window .tabctl.window-embedded .pb-dropdown select:disabled {background-color:var(--p-sunk)!important;color:var(--p-muted)!important;border-color:var(--p-hair)!important;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%238a98a6' stroke-width='1.6'/%3E%3C/svg%3E")!important;background-position:right 4px center!important;background-size:8px 6px!important;background-repeat:no-repeat!important;}
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%23636f7a' stroke-width='1.6'/%3E%3C/svg%3E")!important;background-position:right 4px center!important;background-size:8px 6px!important;background-repeat:no-repeat!important;}
 .modern-window .tabctl.window-embedded .ctl.pb-dropdown {border:0!important;background:transparent!important;box-shadow:none!important;}
 .modern-window .tabctl.window-embedded input:is([type=checkbox],[type=radio]):disabled {opacity:1;border-color:var(--p-muted);background:var(--p-sunk);}
 .modern-window .tabctl.window-embedded label.ctl:has(input:disabled) > span {color:var(--p-muted)!important;}
@@ -524,9 +528,9 @@ dialog .modern-window.pbwin > .client > .window-actions::before {content:"";posi
 .modern-window .tabctl.window-embedded > .strip .t.on {outline:none!important;}
 .modern-window .tabctl.window-embedded > .strip .t:focus-visible {outline:2px solid var(--p-accent)!important;outline-offset:-2px;border-radius:6px;}
 /* the arrow of the editable criteria drop-down has the colour of the lists' arrows beside it */
-.modern-entry-window .entry-criteria .pb-dropdown > .dropdown-toggle,.modern-entry-window .entry-criteria .pb-dropdown > .dropdown-toggle:hover {color:#8a98a6!important;}
+.modern-entry-window .entry-criteria .pb-dropdown > .dropdown-toggle,.modern-entry-window .entry-criteria .pb-dropdown > .dropdown-toggle:hover {color:var(--p-faint)!important;}
 /* every drop-down arrow has one colour (a DataWindow's arrow took the text colour, darker than the lists' arrows) */
-.modern-surface .surface-choice-arrow {color:#8a98a6!important;}
+.modern-surface .surface-choice-arrow {color:var(--p-faint)!important;}
 /* the docked criteria card covers its whole strip (a line of the page behind showed at both sides) */
 dialog.presentation-compatibility-dialog[open].ds-report-criteria {padding-inline:0!important;}
 /* a text shown in a group or summary band uses the interface font; only figures use the figure font */
@@ -543,6 +547,16 @@ dialog.presentation-compatibility-dialog[open]:not(.ds-report-criteria) {max-hei
 .modern-window .window-data:not(.window-embedded) > .modern-surface:has(.surface-body-grid) {max-height:clamp(12em,40vh,22em);overflow:auto;}
 /* an option's caption stays on one line ("All" broke into "Al / l" in a narrow column) */
 .modern-window .window-option {white-space:nowrap;}
+/* on a phone a long caption beside its box ("Print Inovoice(s) in Range:") wraps between words instead of widening the dialog */
+@media (max-width:520px) {.modern-window .window-option {white-space:normal;overflow-wrap:normal;}}
+/* on a phone a dialog kept in its source proportions (a date range beside its format and type choices) shrank its fields to 52px and
+   laid them over one another: there it is one column like every other dialog */
+@media (max-width:520px) {
+  .modern-window .window-fields.window-source-layout {aspect-ratio:auto!important;grid-template-columns:minmax(0,1fr);row-gap:12px;}
+  .modern-window .window-fields.window-source-layout > *,.modern-window .window-source-layout .window-field > label {position:static!important;inset:auto!important;width:auto!important;height:auto!important;}
+  .modern-window .window-fields.window-source-layout > .window-data {position:relative!important;height:10em!important;}
+  .modern-window .window-fields.window-source-layout > .window-frame-area {border-width:0 0 1px!important;border-radius:0;}
+}
 /* the chosen line of a list box reads as clearly as the others */
 .modern-window select.ctl option:checked {background:var(--p-accent) linear-gradient(0deg,var(--p-accent),var(--p-accent))!important;color:var(--p-on-accent)!important;font-weight:600;}
 /* a small DataWindow inside a dialog (one drop-down) has a whole, quiet frame instead of the original's two-edged 3-D border */
@@ -575,7 +589,7 @@ dialog.presentation-compatibility-dialog[open]:not(.ds-report-criteria) {max-hei
 .modern-surface .surface-grid th > .surface-required {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 .modern-surface .surface-grid th:has(> .surface-required) > span:first-child::after {content:" *";color:var(--p-danger);font-weight:700;text-transform:none;}
 /* drop-down lists everywhere in the workspace share one arrow (some kept the browser's heavy native one) */
-.presentation-ui :is(.modern-surface,.modern-window,.modern-entry-window) select:not([multiple]):not([size]):not(.window-embedded *) {appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a98a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:15px!important;padding-right:30px!important;}
+.presentation-ui :is(.modern-surface,.modern-window,.modern-entry-window) select:not([multiple]):not([size]):not(.window-embedded *) {appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23636f7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:15px!important;padding-right:30px!important;}
 /* ---------- buttons (mockup .btn) ---------- */
 .modern-window button.ctl.window-button:not(.window-embedded *),.modern-window .window-actions button,.presentation-settings button,.modern-surface .surface-button button,.modern-surface button.surface-button {
   min-height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--p-line);background:var(--p-surface);color:var(--p-text);font:500 calc(14px * var(--p-scale)) var(--p-font);cursor:pointer;transition:transform .12s,background .15s,box-shadow .2s,border-color .15s;
@@ -583,7 +597,7 @@ dialog.presentation-compatibility-dialog[open]:not(.ds-report-criteria) {max-hei
 .modern-window button.ctl.window-button:hover:not(:disabled):not(.window-embedded *),.modern-window .window-actions button:hover:not(:disabled),.presentation-settings button:hover {background:var(--p-sunk);border-color:var(--p-faint);}
 .modern-window button.ctl.window-button:active:not(:disabled),.modern-window .window-actions button:active:not(:disabled) {transform:scale(.97);}
 .modern-window .window-actions button.default:not(:disabled),.modern-window button.ctl.default:not(:disabled):not(.window-embedded *),.presentation-settings button[type=submit] {
-  background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);box-shadow:0 6px 18px var(--p-glow);
+  background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);box-shadow:0 6px 18px var(--p-glow);
 }
 
 /* ---------- inputs inside dialogs and response windows ---------- */
@@ -595,6 +609,25 @@ dialog.presentation-compatibility-dialog[open]:not(.ds-report-criteria) {max-hei
 :is([data-theme=dark] .modern-window,.modern-window[data-theme=dark]) :is(input:not([type=checkbox]):not([type=radio]),textarea).ctl[readonly] {background:var(--p-canvas)!important;}
 /* the accent ring is drawn by the shadow as well: on white the 4px glow alone read as no focus where a field's own border rule wins */
 .modern-window :is(input,select,textarea).ctl:focus:not(.window-embedded *) {outline:none;border-color:var(--p-accent)!important;box-shadow:0 0 0 1px var(--p-accent),0 0 0 4px var(--p-glow);}
+/* keyboard focus also keeps the 2px outline: the glow alone disappears in forced colors */
+.modern-window :is(input,select,textarea,button).ctl:focus-visible:not(.window-embedded *) {outline:2px solid var(--p-accent);outline-offset:2px;}
+/* an invalid value keeps its error border over the dialog field border above (same specificity plus the state) */
+.modern-window :is(input,select,textarea).ctl[aria-invalid=true]:not([type=checkbox]):not([type=radio]):not(.window-embedded *) {border-color:var(--p-danger)!important;}
+@media(forced-colors:active) {.modern-window :is(input,select,textarea).ctl[aria-invalid=true]:not([type=checkbox]):not([type=radio]):not(.window-embedded *) {border-color:CanvasText!important;border-style:dashed!important;}}
+/* High contrast: the themed selection, check marks and default actions above would otherwise paint theme colours on the
+   system canvas (selected cells opt out of forced colours to avoid text backplates, so they must use the system pair) */
+@media(forced-colors:active) {
+  .modern-surface .row.sel,.modern-surface .row.sel .surface-value {background:Highlight!important;box-shadow:none;}
+  .modern-surface .row.sel .o,.modern-surface .row.sel .surface-value,.modern-surface .row.sel .surface-suffix {color:HighlightText!important;}
+  .modern-surface .row.sel .o:not(.o-line),.modern-surface .row.sel .surface-suffix {forced-color-adjust:none;background:Highlight!important;}
+  .modern-surface .row.sel td.surface-field > .surface-value.surface-value.surface-value {background:Highlight!important;}
+  .modern-surface .surface-toggle .cbx {background:Canvas!important;border-color:CanvasText!important;}
+  .modern-surface .surface-toggle .cbx.on {background:Highlight!important;border-color:Highlight!important;}
+  .modern-surface .surface-toggle .cbx.on::after {border-color:HighlightText!important;}
+  .modern-surface .surface-toggle .cbx.mixed::after {background:CanvasText!important;}
+  .modern-surface .surface-editor[aria-invalid=true]:not([type=checkbox]):not([type=radio]) {border-color:CanvasText!important;border-style:dashed!important;}
+  .modern-window .window-actions button.default:not(:disabled),.modern-window button.ctl.default:not(:disabled):not(.window-embedded *) {border-color:Highlight!important;border-width:2px!important;}
+}
 /* every form: a field's caption and its required mark share one line (a long caption wraps, the mark stays at its end) */
 .modern-surface .surface-field:has(> .surface-label + .surface-required) {display:grid!important;grid-template-columns:minmax(0,max-content) minmax(0,1fr);align-items:end;column-gap:0;}
 .modern-surface .surface-field:has(> .surface-label + .surface-required) > :not(.surface-label):not(.surface-required) {grid-column:1 / -1;}
@@ -615,8 +648,8 @@ dialog .modern-window.pbwin > .client > .window-actions {position:sticky;bottom:
 
 /* ---------- dialogs and response windows (mockup .modal) ---------- */
 .modern-window .window-actions {display:flex!important;flex-direction:row!important;justify-content:flex-end;align-items:center;flex-wrap:wrap;}
-.modern-window .window-actions > button.ctl:not(.window-embedded):not(.window-embedded *):not(.window-source-layout *),.modern-window .window-actions > button {width:auto!important;flex:0 0 auto!important;min-width:96px;height:auto!important;position:static!important;}
-.modern-window .window-actions button.ctl.ds-primary:not(:disabled):not(.window-embedded *):not(.window-source-layout *),.modern-window .window-actions button.ds-primary:not(:disabled) {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent))!important;border-color:var(--p-accent)!important;color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
+.modern-window .window-actions > button.ctl:not(.window-embedded):not(.window-embedded *):not(.window-source-layout *),.modern-window .window-actions > button {width:auto!important;flex:0 0 auto!important;min-width:min(96px,100%);max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto!important;position:static!important;}
+.modern-window .window-actions button.ctl.ds-primary:not(:disabled):not(.window-embedded *):not(.window-source-layout *),.modern-window .window-actions button.ds-primary:not(:disabled) {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent))!important;border-color:var(--p-accent)!important;color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
 
 .presentation-compatibility-dialog::backdrop,.presentation-settings::backdrop,.mh-palette::backdrop {background:var(--p-scrim);backdrop-filter:blur(3px);}
 .presentation-compatibility-dialog .modern-window.pbwin,.presentation-settings {border:1px solid var(--p-hair);border-radius:16px;box-shadow:var(--p-shadow-lg);overflow:hidden;}
@@ -640,7 +673,7 @@ dialog .modern-window.pbwin > .client > .window-actions {position:sticky;bottom:
 .presentation-runtime-dialog input {min-height:40px;border:1px solid var(--p-line);border-radius:8px;padding:0 12px;background:var(--p-surface);color:var(--p-text);width:calc(100% - 40px);}
 .presentation-runtime-dialog footer {display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--p-hair);margin:0;}
 .presentation-runtime-dialog footer button {min-width:96px;}
-.presentation-runtime-dialog footer button.ds-primary,.presentation-settings footer button.ds-primary {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent))!important;border-color:var(--p-accent)!important;color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
+.presentation-runtime-dialog footer button.ds-primary,.presentation-settings footer button.ds-primary {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent))!important;border-color:var(--p-accent)!important;color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
 /* ---------- entry window Detail / List tabs (mockup .tabs) ---------- */
 .modern-entry-window .entry-tabs>.strip {gap:4px;border-bottom:1px solid var(--p-hair);background:transparent;padding:0 16px;}
 .modern-entry-window .entry-tabs>.strip>.t {border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:9px 12px;color:var(--p-muted);font-weight:500;transition:color .2s,border-color .2s;}
@@ -656,7 +689,7 @@ body.ds-boot .msgbox .tbar {background:transparent!important;height:auto;padding
 body.ds-boot .msgbox .body {padding:12px 20px 18px;}
 body.ds-boot .msgbox .btns {background:transparent;border-top:1px solid var(--p-hair);padding:12px 16px;}
 body.ds-boot .msgbox button {min-width:88px;height:38px;border-radius:9px;border:1px solid var(--p-line);background:var(--p-surface);color:var(--p-text);font:500 14px var(--p-font);cursor:pointer;}
-body.ds-boot .msgbox button:first-child {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);}
+body.ds-boot .msgbox button:first-child {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);}
 body.ds-boot .msgbox button:focus-visible {outline:2.5px solid var(--p-accent);outline-offset:2px;}
 body.ds-boot #desktop {background:var(--p-canvas)!important;}
 body.ds-boot .ds-login-art {position:fixed;inset:0 auto 0 0;width:52vw;background:var(--p-chrome);color:var(--p-chrome-text);display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,5vw,56px);overflow:hidden;z-index:0;font-family:var(--p-font);}
@@ -676,7 +709,7 @@ body.ds-boot .pbwin[data-win=w_login1] > .tbar .ttl::after {content:"Sign in wit
 body.ds-boot .pbwin[data-win=w_login1] > .client {background:transparent!important;}
 body.ds-boot .pbwin[data-win=w_login1] button {border-radius:9px;min-height:40px;font:500 14px var(--p-font);border:1px solid var(--p-line);background:var(--p-surface);color:var(--p-text);cursor:pointer;transition:transform .12s,filter .15s;}
 body.ds-boot .pbwin[data-win=w_login1] button:active {transform:scale(.97);}
-body.ds-boot .pbwin[data-win=w_login1] button:first-of-type {background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);box-shadow:0 6px 18px var(--p-glow);}
+body.ds-boot .pbwin[data-win=w_login1] button:first-of-type {background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent));border-color:var(--p-accent);color:var(--p-on-accent);box-shadow:0 6px 18px var(--p-glow);}
 body.ds-boot .pbwin[data-win=w_login1] button:first-of-type:hover {filter:brightness(1.06);}
 body.ds-boot .pbwin[data-win=w_login1] {height:auto!important;}
 body.ds-boot .pbwin[data-win=w_login1] > .client {position:relative;height:250px!important;overflow:visible;}

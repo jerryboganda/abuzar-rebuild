@@ -128,6 +128,14 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
     old = null
   }
   const feedback = () => document.querySelector('.presentation-runtime-dialog[open],.msgbox')
+  // A response window has the title-bar close box only with the source ControlMenu (most criteria dialogs have none);
+  // clicks it when present and reports whether a title-bar cancellation can be exercised.
+  const titleBarClose = (f, label) => {
+    const box = f.view.el.querySelector('.tbar .cls')
+    check(!!box === (f.window.props.get('controlmenu') === true), `${label}: the title-bar close box follows the source ControlMenu`)
+    box?.click()
+    return !!box
+  }
   const wait = async (predicate, label) => {
     for (let attempt = 0; attempt < 45; attempt++) {
       await settle()
@@ -289,7 +297,7 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
       for (const regional of ['mdy', 'dmy']) {
         setDateOrder(regional)
         const fields = f.surface.name === 'w_arg_sdate_ldate' ? ['em_startdate', 'em_enddate'] : ['em_startdate']
-        for (const name of fields) for (const exit of ['ok', 'cancel', 'close', 'rapid-enter', 'rapid-click']) {
+        for (const name of fields) for (const exit of ['ok', 'cancel', 'rapid-enter', 'rapid-click']) {
           const field = f.window.children.get(name), dateOnly = field.pbGet('mask') === 'dd/mm/yyyy'
           const original = dateOnly ? '31/03/2024' : '31/03/2024 21:22:23'
           field.pbSet('text', original)
@@ -309,6 +317,7 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
           check(view.el.querySelectorAll('[role=gridcell]').length === 42 &&
             view.el.querySelector('[aria-selected=true]') === document.activeElement,
           'Calendar has six weeks and source SetFocus reaches its selected day')
+          check(!view.el.querySelector('.tbar .cls'), 'Calendar has no title-bar close box, as the source window without ControlMenu')
           await calendar.n_setselecteddate(PBDate.ymd(2024, 2, 29))
           check(calendarWindow.pbGet('id_date')?.n === PBDate.ymd(2024, 2, 29).n &&
             calendarWindow.pbGet('is_date') === (regional === 'mdy' ? '2/29/2024' : '29/02/2024'),
@@ -333,8 +342,7 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
               check(calendarWindow.isOpen && f.el(name).value === original,
                 `${exit}: acceptance waits for the selected date's source DateChanged rather than returning stale text`)
             } finally { release(); rt.fire = previousFire }
-          } else if (exit === 'close') view.el.querySelector('.tbar .cls').click()
-          else {
+          } else {
             await rt.fire(calendarWindow.children.get(exit === 'ok' ? 'cb_ok' : 'cb_cancel'), 'clicked')
             await rt.flushPosted()
           }
@@ -426,11 +434,12 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
     check(f.returned()?.pbGet('i_status') === 0, `${name}: explicit Cancel returns the untouched cancellation structure`)
     rt.globals.get('message').pbSet('powerobjectparm', returned)
     f = await open(name)
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'date title-bar cancellation')
-    await f.pending
-    check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
-      `${name}: title-bar cancellation cannot reuse a previous successful date result`)
+    if (titleBarClose(f, name)) {
+      await wait(() => !f.window.isOpen, 'date title-bar cancellation')
+      await f.pending
+      check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
+        `${name}: title-bar cancellation cannot reuse a previous successful date result`)
+    }
     await f.close()
     f = await open(name, undefined, new PBDateTime(PBDate.ymd(2031, 4, 2).n, PBTime.hms(5, 6, 7).ms))
     check(f.el('em_startdate').value === (dateOnly ? todayText : '02/04/2031 05:06:07'),
@@ -591,11 +600,12 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
       `${name}: Cancel cannot reuse a previous successful result`)
     rt.globals.get('message').pbSet('powerobjectparm', previousSuccess)
     f = await open(name)
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'date-option title cancellation')
-    await f.pending
-    check(f.returned() !== previousSuccess && f.returned()?.pbGet('i_status') === 0,
-      `${name}: title-bar close cannot reuse a previous successful result`)
+    if (titleBarClose(f, name)) {
+      await wait(() => !f.window.isOpen, 'date-option title cancellation')
+      await f.pending
+      check(f.returned() !== previousSuccess && f.returned()?.pbGet('i_status') === 0,
+        `${name}: title-bar close cannot reuse a previous successful result`)
+    }
     await f.close()
     f = await open(name, undefined, new PBDateTime(PBDate.ymd(2031, 4, 2).n, PBTime.hms(5, 6, 7).ms))
     check(f.el('em_startdate').value === '02/04/2031 05:06:07',
@@ -772,11 +782,12 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
       `${name}: Cancel cannot reuse a previous returned choice`)
     rt.globals.get('message').pbSet('powerobjectparm', previousSuccess)
     f = await open(name)
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'date-choice title cancellation')
-    await f.pending
-    check(f.returned() !== previousSuccess && f.returned()?.pbGet('i_status') === 0,
-      `${name}: title-bar close cannot reuse a previous returned choice`)
+    if (titleBarClose(f, name)) {
+      await wait(() => !f.window.isOpen, 'date-choice title cancellation')
+      await f.pending
+      check(f.returned() !== previousSuccess && f.returned()?.pbGet('i_status') === 0,
+        `${name}: title-bar close cannot reuse a previous returned choice`)
+    }
     await f.close()
     f = await open(name, undefined, new PBDateTime(PBDate.ymd(2031, 4, 2).n, PBTime.hms(5, 6, 7).ms))
     check(f.el('em_startdate').value === '02/04/2031 05:06:07',
@@ -894,11 +905,12 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
     check(f.returned()?.pbGet('i_status') === 0, `${name}: explicit Cancel returns this owner's cancellation result`)
     rt.globals.get('message').pbSet('powerobjectparm', returned)
     f = await open(name)
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'lookup title-bar cancellation')
-    await f.pending
-    check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
-      `${name}: title-bar cancellation cannot reuse a previous selected key`)
+    if (titleBarClose(f, name)) {
+      await wait(() => !f.window.isOpen, 'lookup title-bar cancellation')
+      await f.pending
+      check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
+        `${name}: title-bar cancellation cannot reuse a previous selected key`)
+    }
     await f.close()
   }
   const checkReferenceOwner = async (f) => {
@@ -965,11 +977,12 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
     check(f.returned()?.pbGet('i_status') === 0, `${name}: Cancel returns fresh cancellation state`)
     rt.globals.get('message').pbSet('powerobjectparm', returned)
     f = await open(name)
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'reference text title-bar cancellation')
-    await f.pending
-    check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
-      `${name}: title-bar cancellation cannot reuse an earlier returned string`)
+    if (titleBarClose(f, name)) {
+      await wait(() => !f.window.isOpen, 'reference text title-bar cancellation')
+      await f.pending
+      check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
+        `${name}: title-bar cancellation cannot reuse an earlier returned string`)
+    }
     await f.close()
   }
   const checkNumericOwner = async (f) => {
@@ -1080,11 +1093,12 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
     rt.globals.get('message').pbSet('powerobjectparm', returned)
     f = await open(name)
     await f.edit(fields[0].object, 'not-a-number')
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'numeric criteria title-bar cancellation')
-    await f.pending
-    check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
-      `${name}: closing a rejected draft cannot reuse an earlier successful numeric result`)
+    if (titleBarClose(f, name)) {
+      await wait(() => !f.window.isOpen, 'numeric criteria title-bar cancellation')
+      await f.pending
+      check(f.returned() !== returned && f.returned()?.pbGet('i_status') === 0,
+        `${name}: closing a rejected draft cannot reuse an earlier successful numeric result`)
+    }
     await f.close()
   }
   const checkItemSelection = async (f) => {
@@ -1175,10 +1189,11 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
     'All-items acceptance does not incorrectly validate the intentionally empty transient Name field')
     await f.close()
     f = await open('w_arg_items_sdate_ldate_topn')
-    f.view.el.querySelector('.tbar .cls').click()
-    await wait(() => !f.window.isOpen, 'item-selection title-bar cancellation')
-    await f.pending
-    check(f.returned()?.pbGet('i_status') === 0, 'Title-bar cancellation cannot reuse the previous successful item selection')
+    if (titleBarClose(f, 'w_arg_items_sdate_ldate_topn')) {
+      await wait(() => !f.window.isOpen, 'item-selection title-bar cancellation')
+      await f.pending
+      check(f.returned()?.pbGet('i_status') === 0, 'Title-bar cancellation cannot reuse the previous successful item selection')
+    }
     await f.close()
     f = await open('w_arg_items_sdate_ldate_topn')
     await f.close()
@@ -1376,7 +1391,8 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
           check(f.model.getItem(1, 'interventiontype') === code &&
             f.model.describe('percentage_t.text') === `${caption} Synthetic price By:`,
           `The original ItemChanged updates ${caption} and its source By caption`)
-          if (modern) check(f.dw.root.querySelectorAll('.surface-label')[1]?.textContent === `${caption} Synthetic price By:`,
+          // Modern draws captions without their trailing colon (clean captions); the model keeps the source text.
+          if (modern) check(f.dw.root.querySelectorAll('.surface-label')[1]?.textContent === `${caption} Synthetic price By`,
             'The Modern percentage label follows the original live script caption')
         }
         for (const invalid of ['-0.01', '100.01']) {
@@ -1451,10 +1467,11 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
       if (surface.name === 'w_sale_replace_custref') {
         rt.globals.get('message').pbSet('doubleparm', 4)
         f = await open(surface.name)
-        f.view.el.querySelector('.tbar .cls').click()
-        await wait(() => !f.window.isOpen, 'customer-reference title-bar cancellation')
-        await f.pending; await rt.flushPosted()
-        check(f.returned() === -1, 'Customer-reference title-bar cancellation cannot reuse a previous positive column code')
+        if (titleBarClose(f, surface.name)) {
+          await wait(() => !f.window.isOpen, 'customer-reference title-bar cancellation')
+          await f.pending; await rt.flushPosted()
+          check(f.returned() === -1, 'Customer-reference title-bar cancellation cannot reuse a previous positive column code')
+        }
         await f.close()
       }
       if (surface.name === 'w_select_case') {
@@ -1464,10 +1481,11 @@ export async function checkCriteriaWindows(fixture, check, settle, onlyNames) {
         await rt.fire(f.window, 'ue_close', [1]); await rt.flushPosted()
         check(f.window.isOpen, 'Direct packing return cannot skip a rejected edit')
         f.model.acceptText = accept
-        f.view.el.querySelector('.tbar .cls').click()
-        await wait(() => !f.window.isOpen, 'title-bar cancellation')
-        await f.pending; await rt.flushPosted()
-        check(f.returned() === 0, 'Packing title-bar cancellation returns no selection, not the previous result')
+        if (titleBarClose(f, surface.name)) {
+          await wait(() => !f.window.isOpen, 'title-bar cancellation')
+          await f.pending; await rt.flushPosted()
+          check(f.returned() === 0, 'Packing title-bar cancellation returns no selection, not the previous result')
+        }
         await f.close()
       }
     }

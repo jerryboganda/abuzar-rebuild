@@ -225,7 +225,8 @@ export async function checkForcedColors(page, output) {
       const windowPrimary = await colors('.modern-window .window-actions button.default')
       check(windowPrimary.border === system.Highlight && parseFloat(windowPrimary.borderWidth) >= 2,
         `${label}: original default window action retains system-color emphasis`)
-      await page.locator('.modern-window [data-obj=type] [data-radio-choice="0"]').click()
+      // the drawn option, or the open radio editor's real option when the field already has the editor (the drawn one is then hidden)
+      await page.locator('.modern-window [data-obj=type] [data-radio-choice="0"], .modern-window [data-obj=type] fieldset.dw-radio-options > .dw-radio-option:first-child >> visible=true').first().click()
       await page.waitForFunction(() => window.forcedColorCalculator.model.getItem(1, 'type') === 'F')
       await page.keyboard.press('ArrowRight')
       await page.waitForFunction(() => window.forcedColorCalculator.model.getItem(1, 'type') === 'D' &&
@@ -236,7 +237,8 @@ export async function checkForcedColors(page, output) {
       await page.screenshot({ path: resolve(output, `forced-colors-radio-${scheme}-${width}.png`) })
       await page.evaluate(async () => { await window.forcedColorCalculator.close(); window.forcedColorCalculator = null })
 
-      await page.getByRole('button', { name: 'Appearance', exact: true }).click()
+      await page.evaluate(() => window.openPresentationSettings())
+      await page.locator('.presentation-settings[open]').waitFor()
       const settingsPrimary = await colors('.presentation-settings button[type=submit]')
       check(settingsPrimary.border === system.Highlight && parseFloat(settingsPrimary.borderWidth) >= 2,
         `${label}: primary settings action retains a visible emphasis without its custom fill`)
@@ -313,7 +315,8 @@ export async function checkForcedColors(page, output) {
       await page.keyboard.press('ArrowDown')
       check(await page.locator(`${lookup} tr[aria-selected=true]`).getAttribute('data-choice') === '1',
         `${label}: system colors do not change keyboard row selection`)
-      const lookupPaint = await paintedText(`${lookup} tr[aria-selected=true] td:first-child > span`, system.Canvas, system.HighlightText)
+      // the name column: the one-digit code at 100% is too thin to paint any pixel in the exact system text colour
+      const lookupPaint = await paintedText(`${lookup} tr[aria-selected=true] td:last-child > span`, system.Canvas, system.HighlightText)
       check(legible(lookupPaint),
         `${label}: selected lookup text paints legible glyphs rather than a solid backplate`)
       await page.screenshot({ path: resolve(output, `forced-colors-lookup-${scheme}-${width}.png`) })

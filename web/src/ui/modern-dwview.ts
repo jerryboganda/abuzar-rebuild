@@ -1517,6 +1517,16 @@ export class ModernDwView extends DwView {
     }
     if (cell.getAttribute('role') === 'group') cell.removeAttribute('aria-required')
     cell.append(editor)
+    if (editor instanceof HTMLInputElement && editor.type === 'checkbox' && cell.classList.contains('dw-checkbox-left')) {
+      // The left-text box is drawn right after its caption; the real check box covers it there, as in the Classic layout.
+      const marker = cell.querySelector<HTMLElement>('.cbx'), parent = editor.offsetParent
+      if (marker && parent) {
+        const m = marker.getBoundingClientRect(), p = parent.getBoundingClientRect()
+        Object.assign(editor.style, { inset: 'auto', margin: '0',
+          left: `${m.left - p.left - parent.clientLeft + parent.scrollLeft}px`, top: `${m.top - p.top - parent.clientTop + parent.scrollTop}px`,
+          width: `${m.width}px`, height: `${m.height}px` })
+      }
+    }
     const browse = editor === this.choiceEdit?.element ? this.choiceEdit.browse : null
     if (browse) {
       const field = this.bindings.get(cell.dataset.obj ?? '')

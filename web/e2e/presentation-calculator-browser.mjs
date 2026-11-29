@@ -309,7 +309,9 @@ export async function checkCalculatorSurfaces(fixture, check, settle) {
               f.view.el.scrollTop = 0
               f.dw.status.textContent = 'Ready'
               await f.dw.render()
-              check(f.view.el.scrollTop === 0 && document.activeElement === action && !visible(),
+              // the compact dialog may now fit without scrolling; the repaint must then still leave the scroll and focus alone
+              const scrollable = f.view.el.scrollHeight > f.view.el.clientHeight
+              check(f.view.el.scrollTop === 0 && document.activeElement === action && (scrollable ? !visible() : visible()),
                 'A passive form repaint does not pull a deliberately scrolled-away dialog action back')
             } finally {
               f.view.el.style.cssText = windowStyle

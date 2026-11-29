@@ -62,9 +62,7 @@ export async function checkContactSurfaces(fixture, check, settle) {
       { code: 1, contactcardcode: 1 }, { code: 1, contactcardcode: 3 },
     ])
     const retrievals = [], configuredChildren = new WeakSet()
-    const getChild = detail.n_getchild.bind(detail)
-    detail.n_getchild = async (...args) => {
-      const child = await getChild(...args)
+    const configure = (child) => {
       if (child instanceof NDwBase && !configuredChildren.has(child)) {
         configuredChildren.add(child)
         child.n_retrieve = async () => {
@@ -80,6 +78,11 @@ export async function checkContactSurfaces(fixture, check, settle) {
       }
       return child
     }
+    // GetChild auto-retrieves a new child before returning it: the synthetic retrieval is installed first
+    const autoRetrieveChild = detail.autoRetrieveChild.bind(detail)
+    detail.autoRetrieveChild = async (name, child) => autoRetrieveChild(name, configure(child))
+    const getChild = detail.n_getchild.bind(detail)
+    detail.n_getchild = async (...args) => configure(await getChild(...args))
     const child = await detail.n_getchild('contactcardcode')
     await child.ready
     populate(child.model, contacts)
@@ -395,8 +398,12 @@ export async function checkContactSurfaces(fixture, check, settle) {
         fixture.rt.fire = route
         await replacedDestination.close()
       }
+      // AutoRetrieve uses the parent's transaction and leaves the list empty without one (606e9f1e); the checks that exercise
+      // it give the detail a synthetic transaction, which the stubbed child retrievals never use.
+      const autoRetrieve = (f) => { f.detail.trans = { db: { exec: async () => { throw new Error('Synthetic contact fixture has no database') } } } }
       const retry = await open()
       try {
+        autoRetrieve(retry)
         let retrieves = 0
         retry.child.n_retrieve = async () => {
           retrieves++
@@ -424,6 +431,7 @@ export async function checkContactSurfaces(fixture, check, settle) {
       for (const change of ['child-row', 'child-model', 'child-destroyed', 'parent-record', 'configuration', 'readonly',
         ...(modern ? ['child-details', 'child-header', 'child-visibility'] : [])]) {
         const f = await open()
+        if (!modern && change === 'child-destroyed') autoRetrieve(f)
         let release
         const gate = new Promise((resolve) => { release = resolve })
         fixture.rt.fire = async (target, event, args) => {

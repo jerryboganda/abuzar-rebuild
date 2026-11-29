@@ -371,7 +371,7 @@ export const SALE_CSS = `
 .modern-surface[aria-label=Salefooter2] .surface-field[data-field=invdiscperc] {grid-template-columns:max-content auto minmax(0,1fr)!important;}
 .ds-fbr {display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border-radius:10px;background:var(--p-info-soft);color:var(--p-info);font-size:12.5px;}
 .ds-fbr[hidden] {display:none;}
-.ds-pay-btn {width:100%;min-height:52px!important;font-size:16px!important;justify-content:center;background:linear-gradient(180deg,var(--p-accent-2),var(--p-accent))!important;border-color:var(--p-accent)!important;color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
+.ds-pay-btn {width:100%;min-height:52px!important;font-size:16px!important;justify-content:center;background:var(--p-accent) linear-gradient(180deg,var(--p-accent-2),var(--p-accent))!important;border-color:var(--p-accent)!important;color:var(--p-on-accent)!important;box-shadow:0 6px 18px var(--p-glow);}
 .ds-pay-btn:disabled {background:var(--p-sunk)!important;border-color:var(--p-line)!important;color:var(--p-muted)!important;box-shadow:none;cursor:not-allowed;}
 .modern-entry-window .page:has(> .entry-detail.ds-transaction[data-win=w_sale]) {padding-top:0!important;}
 /* compact customer and payment cards: the total and the Pay button stay on a laptop screen */

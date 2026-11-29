@@ -194,6 +194,8 @@ export async function checkTransactionBands(fixture, check, settle) {
         f.model.modify('datawindow.print.preview=yes')
         f.control.changed()
         await settle()
+        // the preview fills pages beyond the first three only near the view: the summary is on the last of the seeded pages
+        for (const page of f.view.root.querySelectorAll('.dw-preview > *')) await page.fillPage?.()
         check(!f.view.root.classList.contains('modern-surface') && !f.view.root.querySelector('.surface-band') &&
           f.view.root.style.scrollPaddingBottom === '' && f.total(),
         `${surface.name}: print preview retains source layout without Modern footer styling`)

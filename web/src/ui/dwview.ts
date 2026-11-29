@@ -196,13 +196,16 @@ export class DwView {
   /** the editor that just took the focus receives what was typed while it was being opened */
   private takeTypeAhead(input: HTMLInputElement | HTMLTextAreaElement): void {
     const typed = this.typeAhead
-    this.typeAhead = null
-    if (DwView.typeAheadOwner === this) DwView.typeAheadOwner = null
+    this.cancelTypeAhead()
     if (!typed?.length || Date.now() > this.typeAheadUntil) return
     const start = input.selectionStart ?? input.value.length
     const end = input.selectionEnd ?? input.value.length
     input.setRangeText(typed.join(''), start, end, 'end')
     input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: typed.join('') }))
+  }
+  private cancelTypeAhead(): void {
+    this.typeAhead = null
+    if (DwView.typeAheadOwner === this) DwView.typeAheadOwner = null
   }
   private pointerDropped = false
   /** a repaint is putting an existing draft back; it is not a new focus change */
@@ -1593,6 +1596,22 @@ export class DwView {
     if (!cm) return null
     let load = this.childLoads.get(cm)
     if (retry && load?.failed) { this.childLoads.delete(cm); load = undefined }
+    // GetChild may already have run the control's AutoRetrieve of this list: its outcome stands until an explicit retry
+    if (!load && !retry) {
+      const prior = this.ctl.autoRetrieveOutcome(c, cm)
+      if (prior) {
+        const state: { ready: Promise<void>; failed: boolean; error?: unknown } = { ready: Promise.resolve(), failed: false }
+        this.childLoads.set(cm, state)
+        // the AutoRetrieve may still be running: its result is known only once it settles
+        state.ready = prior.ready.then(() => {
+          if (!prior.failed) return
+          state.failed = true
+          state.error = new Error(`The choices for ${o.name} could not be retrieved.`)
+          if (!this.disposed && !this.ctl.destroyed) this.ctl.rt.onError(state.error)
+        })
+        load = state
+      }
+    }
     // AutoRetrieve uses the parent's transaction; while neither has one, PowerBuilder leaves the list empty without an error
     if (!cm.trans?.db && this.ctl.trans) { c.trans = this.ctl.trans; cm.trans = this.ctl.trans }
     if (cm.rowCount() === 0 && !load && cm.trans?.db && choiceProperty(o, 'dddw.autoretrieve', this.ctl.model?.overrides) === 'yes' && argList(cm.def).length === 0) {
@@ -2295,6 +2314,8 @@ export class DwView {
     this.editObj = o.name
     const choice = choiceStyle(o, m.overrides)
     if (choice.kind === 'list' || choice.kind === 'lookup' || choice.kind === 'checkbox' || choice.kind === 'radio') {
+      // only a text editor takes the type-ahead: kept for a choice, it would swallow the next keys (Space on a clicked checkbox)
+      this.cancelTypeAhead()
       this.editChoice(m, o, row, cell, choice, activate)
       return
     }
@@ -2304,6 +2325,7 @@ export class DwView {
       return
     }
     if (o['checkbox.on'] !== undefined) {
+      this.cancelTypeAhead()
       const cur = toStr(m.buf.primary[row - 1]?.v[ci])
       const next = cur === o['checkbox.on'] ? o['checkbox.off'] : o['checkbox.on']
       void this.commitEditValue(m, row, ci, o, next)

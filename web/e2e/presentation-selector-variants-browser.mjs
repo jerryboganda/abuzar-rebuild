@@ -95,10 +95,12 @@ export async function checkSelectorVariants(fixture, check, settle) {
       f.model.setItem(1, 'creditdays', days); f.control.changed(); await settle()
       const dueDate = await f.model.getValue(1, 'c_duedate')
       const cell = f.cell('c_duedate')
-      check(dueDate instanceof PBDate && dueDate.n === PBDate.ymd(2026, 11, day).n &&
-        (cell.querySelector('.surface-value') ?? cell).textContent.trim() === `${day}/11/2026 ??:??` &&
+      // The DataWindow's RelativeDate keeps the time of a DateTime argument (measured in pbdwe125, commit 4a1a670f): the due
+      // date is a DateTime at the invoice's clock, so the hh:mm part of the mask shows that time instead of ??:??.
+      check(dueDate instanceof PBDateTime && dueDate.n === PBDate.ymd(2026, 11, day).n && dueDate.ms === 0 &&
+        (cell.querySelector('.surface-value') ?? cell).textContent.trim() === `${day}/11/2026 00:00` &&
         f.model.getItem(1, 'date') === originalDate,
-      'Both presentations show the native missing-time markers without changing the invoice timestamp or due-date type')
+      'Both presentations show the due date with the invoice clock without changing the invoice timestamp')
     }
     f.model.setItem(1, 'creditdays', 7); f.control.changed(); await settle()
     const purchaseType = await f.control.n_getchild('purtypecode')
