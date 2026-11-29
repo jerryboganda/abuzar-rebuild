@@ -155,9 +155,10 @@ export async function checkContactCardSurfaces(fixture, check, settle) {
       if (modern) {
         check([...f.element('dw_detail').querySelectorAll('[data-obj]')].map((element) => element.dataset.obj).join('|') === fields.join('|'),
           'All eleven Contact Card fields retain their exact source order')
-        check([...f.element('dw_detail').querySelectorAll('.surface-label')].map((label) => label.textContent).join('|') ===
-          'Code:|A/c Name:|Title:|Name:|Address:|Phone:|Fax:|Email:|Mobile:|Use for SMS:|Web:',
-        'Contact Card preserves source wording, including the account label')
+        const labels = [...f.element('dw_detail').querySelectorAll('.surface-label')].map((label) => label.textContent).join('|')
+        // Modern captions drop the source's trailing colons (modern-dwview.ts); the wording itself is unchanged
+        check(labels === 'Code|A/c Name|Title|Name|Address|Phone|Fax|Email|Mobile|Use for SMS|Web',
+          'Contact Card preserves source wording, including the account label')
       }
       let editor = await f.edit('title')
       check(editor instanceof HTMLSelectElement && editor.options.length === 8 &&

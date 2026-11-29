@@ -910,7 +910,12 @@ export class NDwBase extends PBObject {
    * on it: the report criteria windows fill their "Selectable" list boxes from `GetChild(...).RowCount()` right after InsertRow
    * (w_arg_manufacturers_v3, the category, user and area lists); retrieving only when the view drew the column left them empty.
    */
-  private autoRetrieved = new WeakSet<NDwBase>()
+  private autoRetrieved = new WeakMap<NDwBase, { model: unknown; ready: Promise<void>; failed: boolean; error?: unknown }>()
+  /** the outcome of this control's AutoRetrieve of a child, so the view does not retrieve the same list a second time */
+  autoRetrieveOutcome(ch: NDwBase, model: unknown): { ready: Promise<void>; failed: boolean; error?: unknown } | undefined {
+    const state = this.autoRetrieved.get(ch)
+    return state && state.model === model ? state : undefined
+  }
   private async autoRetrieveChild(name: string, ch: NDwBase): Promise<void> {
     const m = this.model
     if (!m || m.rowCount() < 1 || ch.destroyed || this.autoRetrieved.has(ch)) return
@@ -921,8 +926,12 @@ export class NDwBase extends PBObject {
     if (!cm || cm.rowCount() > 0) return
     if (!ch.trans && this.trans) { ch.trans = this.trans; if (!cm.trans) cm.trans = this.trans }
     if (!cm.trans?.db || argList(cm.def).length) return
-    this.autoRetrieved.add(ch)
-    try { await ch.n_retrieve() } catch (error) { this.rt.onError(error) }
+    const state: { model: unknown; ready: Promise<void>; failed: boolean; error?: unknown } = { model: cm, ready: Promise.resolve(), failed: false }
+    this.autoRetrieved.set(ch, state)
+    state.ready = (async () => {
+      try { if (await ch.n_retrieve() < 0) state.failed = true } catch (error) { state.failed = true; state.error = error; this.rt.onError(error) }
+    })()
+    await state.ready
   }
   /** after InsertRow / Retrieve: the drop-down children a script already holds are retrieved as PowerBuilder does */
   private async autoRetrieveChildren(): Promise<void> {

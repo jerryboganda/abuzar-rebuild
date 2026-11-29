@@ -178,9 +178,15 @@ export async function runPresentationChecks() {
   const originalShortcut = f.ui.mdi.fireShortcut
   let shortcutCalls = 0
   f.ui.mdi.fireShortcut = () => { shortcutCalls++; return true }
+  // the command list is hidden by default in the approved header design; show it as its header toggle does
+  const shell = document.querySelector('.presentation-ui')
+  const commandsHidden = shell.classList.contains('mh-commands-hidden')
+  shell.classList.remove('mh-commands-hidden')
   document.querySelector('.presentation-sidebar input').focus()
+  check(document.activeElement === document.querySelector('.presentation-sidebar input'), 'The visible command search takes the focus')
   shortcut()
   check(shortcutCalls === 0, 'Command search does not dispatch business accelerators')
+  shell.classList.toggle('mh-commands-hidden', commandsHidden)
   reference.focus()
   shortcut()
   check(shortcutCalls === 1, 'Active business controls retain existing accelerators')
@@ -273,8 +279,11 @@ export async function runPresentationChecks() {
   check(document.querySelector('.presentation-ui').style.getPropertyValue('--p-scale') === '2', 'Saved text scale applies')
   await settle()
   check(nativeThemes.at(-1) === 'dark', 'Deferred Classic selection does not change the active Modern native theme')
-  check(getComputedStyle(document.querySelector('.presentation-stage')).color === 'rgb(0, 0, 0)', 'Dark shell does not recolor Classic labels')
-  check(getComputedStyle(document.querySelector('.presentation-stage')).fontSize === '12px', 'Text scaling does not distort compatibility geometry')
+  // the stage follows the Modern theme (approved design 2026-11-12); a Classic window's labels keep their own source colour and size
+  const classicLabel = f.ui.views.get(f.sale).el.querySelector('.ctl.st')
+  const labelColor = getComputedStyle(classicLabel).color.match(/\d+/g).slice(0, 3).map(Number)
+  check(labelColor.every((channel) => channel < 96), 'Dark shell does not recolor Classic labels')
+  check(getComputedStyle(classicLabel).fontSize === '12px', 'Text scaling does not distort compatibility geometry')
   check(!pages[0].closest('.presentation-ui') && pages[0].style.background, 'Print pages stay outside Modern theme scope')
   f.ui.openSettings()
   storage.fail = true
@@ -581,4 +590,6 @@ window.runCategoryChecks = async () => {
   }
   return { passed, failures, errors }
 }
+// the Modern shell opens Appearance from its user menu; checks that only need the dialog open it directly
+window.openPresentationSettings = () => current.ui.openSettings()
 window.presentationFixtureReady = true

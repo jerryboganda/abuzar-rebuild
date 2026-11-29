@@ -212,7 +212,8 @@ export async function checkSingleEntrySurfaces(fixture, check, settle, filter) {
               if (typeof captionText !== 'string') continue
               // A field the definition hides (visible="0", revealed only by a script) is not shown in Classic or Modern.
               if (source.data[binding.name].objects.find((object) => object.name === field.object)?.visible === '0') continue
-              const text = captionText.replace(/&&|&/g, (token) => token === '&&' ? '&' : '').trim()
+              // Modern shows every caption without its leading or trailing colon (the approved design); the wording is otherwise the source's.
+              const text = captionText.replace(/&&|&/g, (token) => token === '&&' ? '&' : '').trim().replace(/^\s*:\s*|\s*:\s*$/g, '')
               assert(labels.includes(text), `mapped labels retain the original field wording (${binding.name}.${field.object}: ${JSON.stringify(text)} in ${JSON.stringify(labels)})`)
             }
           }

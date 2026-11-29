@@ -127,19 +127,20 @@ export async function checkDataWindowCalendar(fixture, check, settle) {
     for (const owner of ['standard', 'comments']) for (const regional of ['mdy', 'dmy']) {
       setDateOrder(regional)
       for (const type of ['date', 'datetime']) for (const empty of [false, true]) {
-        for (const exit of ['ok', 'cancel', 'close']) {
+        for (const exit of ['ok', 'cancel']) {
           const f = await open(owner, type, empty)
           f.key()
           const calendarWindow = await f.calendar(), calendar = calendarWindow.children.get('mc_calendar')
           const calendarView = fixture.ui.views.get(calendarWindow)
           check(calendarView.el.classList.contains('modern-calendar-window') === modern &&
             calendarView.ctlViews.size === 3, `${owner}/${regional}/${type}/${empty}: complete original ISO calendar opens`)
+          check(!calendarView.el.querySelector('.tbar .cls'),
+            'ISO calendar has no title-bar close box, as the source window without ControlMenu')
           check(calendar.selectedDate.n === (empty ? calendar.today.n : PBDate.ymd(2024, 3, 31).n) &&
             calendarView.el.querySelector('[aria-selected=true]') === document.activeElement,
           'ISO selection and source-requested calendar focus match the accepted buffer')
           await calendar.n_setselecteddate(PBDate.ymd(2024, 2, 29))
-          if (exit === 'close') calendarView.el.querySelector('.tbar .cls').click()
-          else calendarView.ctlViews.get(calendarWindow.children.get(exit === 'ok' ? 'cb_ok' : 'cb_cancel')).el.click()
+          calendarView.ctlViews.get(calendarWindow.children.get(exit === 'ok' ? 'cb_ok' : 'cb_cancel')).el.click()
           await wait(() => !calendarWindow.isOpen, 'close')
           await f.finish()
           const value = f.model.getItem(1, 'date')

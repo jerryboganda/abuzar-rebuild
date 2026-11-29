@@ -39,5 +39,5 @@ export function code39Svg(text: string, width: number, height: number): string {
     }
     x += NARROW // gap between characters
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.max(1, Math.round(width))}" height="${Math.max(1, Math.round(height))}" viewBox="0 0 ${x - NARROW} 1" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000">${bars}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="dw-barcode" width="${Math.max(1, Math.round(width))}" height="${Math.max(1, Math.round(height))}" viewBox="0 0 ${x - NARROW} 1" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000">${bars}</svg>`
 }

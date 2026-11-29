@@ -48,7 +48,7 @@ export async function checkDataSurfaces(fixture, check, settle) {
   check(view.root.classList.contains('modern-surface') && view.root.querySelectorAll('.surface-field').length === 2,
     'A real mapped DataWindow renders all fields in a Modern form')
   check(cell('name').getAttribute('aria-labelledby')
-    && document.getElementById(cell('name').getAttribute('aria-labelledby')).textContent === 'Description:',
+    && document.getElementById(cell('name').getAttribute('aria-labelledby')).textContent === 'Description',
     'Modern form labels use the original label object, not guessed captions')
   check(cell('code').getAttribute('aria-readonly') === 'true' && cell('name').classList.contains('editable'),
     'Modern form preserves protected and enterable fields')
@@ -69,21 +69,21 @@ export async function checkDataSurfaces(fixture, check, settle) {
   check(input.getAttribute('aria-required') === 'true' && !input.required &&
     input.getAttribute('aria-describedby').split(' ').some((id) => document.getElementById(id)?.textContent === 'Required'),
     'Active required editors retain their hint without enabling browser-native constraint validation')
-  input.value = 'Unapplied required guidance'
+  input.value = 'UNAPPLIED REQUIRED GUIDANCE'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   input.setSelectionRange(2, 7)
   form.modify('name.edit.required=no')
   control.changed()
   await settle()
   input = view.root.querySelector('.surface-editor')
   check(!input.hasAttribute('aria-required') && !view.root.querySelector('.surface-required') &&
-    input.value === 'Unapplied required guidance' && input.selectionStart === 2 && input.selectionEnd === 7 &&
+    input.value === 'UNAPPLIED REQUIRED GUIDANCE' && input.selectionStart === 2 && input.selectionEnd === 7 &&
     form.getItem(1, 'name') === 'Synthetic name 1',
     'Removing a runtime requirement removes the cue without accepting or losing the draft and caret')
   form.overrides.delete('name.edit.required')
   control.changed()
   await settle()
   input = view.root.querySelector('.surface-editor')
-  check(input.getAttribute('aria-required') === 'true' && input.value === 'Unapplied required guidance' &&
+  check(input.getAttribute('aria-required') === 'true' && input.value === 'UNAPPLIED REQUIRED GUIDANCE' &&
     input.getAttribute('aria-describedby').split(' ').every((id) => document.getElementById(id)) &&
     form.getItem(1, 'name') === 'Synthetic name 1',
     'Restoring the source requirement restores live hint references without writing the buffer')
@@ -108,35 +108,35 @@ export async function checkDataSurfaces(fixture, check, settle) {
     'Redrawing a rejected edit retains its error state and validation feedback')
   await submit(input, 'Corrected synthetic name')
   input = await edit()
-  input.value = 'Draft across redraw'
+  input.value = 'DRAFT ACROSS REDRAW'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   input.setSelectionRange(3, 8)
   control.changed()
   await settle()
   input = view.root.querySelector('.surface-editor')
-  check(input?.value === 'Draft across redraw' && input.selectionStart === 3 && input.selectionEnd === 8,
+  check(input?.value === 'DRAFT ACROSS REDRAW' && input.selectionStart === 3 && input.selectionEnd === 8,
     'Model redraw retains Modern editor text and selection')
   form.modify("name.protect='0~tif(code > 0, 1, 0)'")
   control.changed()
   await settle()
   input = view.root.querySelector('.surface-editor')
-  check(!view.root.querySelector('.surface-stale') && input?.value === 'Draft across redraw'
+  check(!view.root.querySelector('.surface-stale') && input?.value === 'DRAFT ACROSS REDRAW'
     && form.getItem(1, 'name') === 'CORRECTED SYNTHETIC NAME',
     'A runtime protection expression keeps the open draft in its editor without writing it, as the Classic view does')
   form.modify('name.protect=0')
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
   await settle()
   input = await edit()
-  input.value = 'Draft from old definition'
+  input.value = 'DRAFT FROM OLD DEFINITION'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   form = modelFor('d_contactgroup')
   control.attach(form)
   check(await control.n_accepttext() === -1, 'Model replacement rejects a stale editor before the next paint')
   await settle()
-  check(view.root.querySelector('.surface-stale input')?.value === 'Draft from old definition'
+  check(view.root.querySelector('.surface-stale input')?.value === 'DRAFT FROM OLD DEFINITION'
     && form.getItem(1, 'name') === 'Synthetic name 1', 'A Dataobject replacement cannot apply an old editor to the new record')
   check(await control.n_accepttext() === -1, 'AcceptText cannot bypass an unresolved stale entry')
   view.root.querySelector('.surface-stale button').click()
   await settle()
-  check(cell('name') && document.getElementById(cell('name').getAttribute('aria-labelledby')).textContent === 'Name:',
+  check(cell('name') && document.getElementById(cell('name').getAttribute('aria-labelledby')).textContent === 'Name',
     'Explicit draft dismissal continues with the new definition and its label')
   input = await edit()
   input.value = 'Accepted through the runtime'
@@ -149,11 +149,11 @@ export async function checkDataSurfaces(fixture, check, settle) {
   control.pbSet('visible', true)
   check(getComputedStyle(view.host).display !== 'none', 'Runtime Show restores the DataWindow control container')
   input = await edit()
-  input.value = 'Draft before clear'
+  input.value = 'DRAFT BEFORE CLEAR'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   control.pbSet('dataobject', '')
   await control.ready
   await settle()
-  check(control.model === null && view.root.querySelector('.surface-stale input')?.value === 'Draft before clear',
+  check(control.model === null && view.root.querySelector('.surface-stale input')?.value === 'DRAFT BEFORE CLEAR',
     'Clearing the Dataobject keeps an unapplied draft visible instead of dropping it')
   form = modelFor('d_contactgroup')
   control.attach(form)
@@ -185,7 +185,7 @@ export async function checkDataSurfaces(fixture, check, settle) {
     return fire(target, name, args)
   }
   input = await edit()
-  input.value = 'Draft during validation'
+  input.value = 'DRAFT DURING VALIDATION'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   const accepting = control.n_accepttext()
   await began
   check(await control.n_accepttext() === -1, 'Concurrent AcceptText rejects pending validation without reentering it')
@@ -197,7 +197,7 @@ export async function checkDataSurfaces(fixture, check, settle) {
   check(await accepting === -1, 'Replacing a row during validation rejects the pending commit')
   await settle()
   check(form.getItem(1, 'name') === 'Replacement record'
-    && view.root.querySelector('.surface-stale input')?.value === 'Draft during validation'
+    && view.root.querySelector('.surface-stale input')?.value === 'DRAFT DURING VALIDATION'
     && errors.some((error) => error.includes('changed') && error.includes('not applied')),
     'Interrupted validation preserves the draft and reports why it was not applied')
   fixture.rt.fire = fire
@@ -211,8 +211,8 @@ export async function checkDataSurfaces(fixture, check, settle) {
     return fire(target, name, args)
   }
   input = await edit()
-  input.value = 'Draft before readonly'
-  check(await control.n_accepttext() === 1 && form.getItem(1, 'name') === 'Draft before readonly'
+  input.value = 'DRAFT BEFORE READONLY'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
+  check(await control.n_accepttext() === 1 && form.getItem(1, 'name') === 'DRAFT BEFORE READONLY'
     && !view.root.querySelector('.surface-stale'),
     'An entry ItemChanged accepts is written even when the script makes the field read-only, as in Classic and PowerBuilder')
   fixture.rt.fire = fire
@@ -233,18 +233,18 @@ export async function checkDataSurfaces(fixture, check, settle) {
     return async () => { release(); await painted; view.label = label; await settle() }
   }
   input = await edit()
-  input.value = 'Before repaint'
+  input.value = 'BEFORE REPAINT'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   let finishPaint = await pausePaint()
-  input.value = 'Typed during repaint'
+  input.value = 'TYPED DURING REPAINT'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   input.setSelectionRange(2, 6)
   await finishPaint()
   input = view.root.querySelector('.surface-editor')
-  check(input?.value === 'Typed during repaint' && input.selectionStart === 2 && input.selectionEnd === 6,
+  check(input?.value === 'TYPED DURING REPAINT' && input.selectionStart === 2 && input.selectionEnd === 6,
     'Typing during an asynchronous repaint preserves the latest draft and selection')
   finishPaint = await pausePaint()
   check(await control.n_accepttext() === 1, 'AcceptText can commit while a repaint is pending')
   await finishPaint()
-  check(!view.root.querySelector('.surface-editor') && form.getItem(1, 'name') === 'Typed during repaint',
+  check(!view.root.querySelector('.surface-editor') && form.getItem(1, 'name') === 'TYPED DURING REPAINT',
     'An older repaint cannot resurrect an already committed editor')
   control.validateRules.clear()
   const grid = modelFor('d_agingintervallist', 10000)
@@ -272,12 +272,14 @@ export async function checkDataSurfaces(fixture, check, settle) {
   await finishPaint()
   check(document.activeElement === cell('name'),
     'An asynchronous grid repaint preserves a newer cell focus instead of restoring its stale snapshot')
-  const outside = document.querySelector('.presentation-sidebar input')
+  // a visible control outside the DataWindow (the shell's sidebar search is collapsed out of view in the current shell)
+  const outside = document.body.appendChild(Object.assign(document.createElement('button'), { type: 'button', textContent: 'Outside' }))
   finishPaint = await pausePaint()
   outside.focus()
   await finishPaint()
   check(document.activeElement === outside,
     'An asynchronous grid repaint cannot reclaim focus after the user leaves the DataWindow')
+  outside.remove()
   const first = cell('code')
   first.focus()
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
@@ -323,13 +325,16 @@ export async function checkDataSurfaces(fixture, check, settle) {
   await settle()
   check(!view.root.classList.contains('modern-surface') && view.root.querySelector('.surface-status')?.textContent.includes('Unmapped object: new_business_label'),
     'An incomplete mapping visibly retains Classic instead of hiding added content')
+  view.root.querySelector('[data-obj=name]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  await settle()
   view.root.querySelector('[data-obj=name]').click()
   await settle()
-  view.root.querySelector('.dw-edit').value = 'Classic compatibility draft'
+  { const draft = view.root.querySelector('.dw-edit'); draft.value = 'CLASSIC COMPATIBILITY DRAFT'; draft.dispatchEvent(new Event('input', { bubbles: true })) }
+  await settle()
   control.changed()
   await settle()
   check(!view.root.classList.contains('modern-surface')
-    && view.root.querySelector('.dw-edit')?.value === 'Classic compatibility draft',
+    && view.root.querySelector('.dw-edit')?.value === 'CLASSIC COMPATIBILITY DRAFT',
     'An unmapped Classic editor retains its normal redraw behavior inside the Modern workspace')
   view.root.querySelector('.dw-edit').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   for (const [name, definition] of Object.entries(definitions)) {
@@ -357,7 +362,9 @@ export async function checkDataSurfaces(fixture, check, settle) {
   control.changed()
   await settle()
   check(cell('limit').getAttribute('aria-required') === 'true' &&
-    !cell('compute_1').hasAttribute('aria-required') && view.root.querySelectorAll('thead .surface-required').length === 1,
+    !cell('compute_1').hasAttribute('aria-required') &&
+    // as in the original, a required grid column is announced (a hidden hint), not drawn (2ebf7354)
+    [...view.root.querySelectorAll('thead th')].filter((th) => th.querySelector('.presentation-visually-hidden')?.textContent === 'Required').length === 1,
     'Grid column guidance identifies source-required input but never marks a computation required')
   input = await edit('limit')
   check(input.getAttribute('aria-required') === 'true' && !input.required &&
@@ -513,7 +520,7 @@ export async function checkDataSurfaces(fixture, check, settle) {
   await control.n_modify('limit.editmask.spinincr=1')
   await settle()
   input = await edit('limit')
-  input.value = '88'
+  input.value = '88'; input.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   await control.n_modify('limit.editmask.spinincr=0')
   await settle()
   const classicDraft = view.root.querySelector('.dw-edit')

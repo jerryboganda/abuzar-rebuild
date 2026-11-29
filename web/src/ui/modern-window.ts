@@ -706,7 +706,10 @@ function arrangeGrid(view: WinView, content: HTMLElement, items: ReadonlyMap<str
       }
     }
     for (const [frame, outer] of nested) {
-      const gap = outer.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom
+      // an outer box a script hides is not drawn: there is no border to end above (its 0 bottom would collapse the inner box)
+      const outerRect = outer.getBoundingClientRect()
+      if (!outerRect.height) continue
+      const gap = outerRect.bottom - frame.getBoundingClientRect().bottom
       if (gap < 9 && !frame.style.marginBottom) frame.style.marginBottom = `${(10 - gap).toFixed(1)}px`
     }
   }

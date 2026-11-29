@@ -45,6 +45,15 @@ test('a tall container does not merge the rows of the small boxes above it', () 
   assert.ok(plan.place.get('group')!.rowStart >= plan.place.get('plain')!.rowEnd)
 })
 
+test('snapping row edges keeps a minor overlap from becoming a shared row', () => {
+  // 'batch' ends 40 units into 'alias' beside it; merging its bottom with the top of 'next' 20 units lower would make that 50
+  const plan = planGrid([box('batch', 0, 100, 0, 100), box('alias', 200, 300, 60, 160), box('next', 0, 100, 120, 220)])
+  const batch = plan.place.get('batch')!, alias = plan.place.get('alias')!
+  const rows = (from: number, to: number) => plan.rowSizes.slice(from - 1, to - 1).reduce((sum, size) => sum + size, 0)
+  const overlap = rows(Math.max(batch.rowStart, alias.rowStart), Math.min(batch.rowEnd, alias.rowEnd))
+  assert.ok(overlap < 0.5 * rows(alias.rowStart, alias.rowEnd), 'batch does not share a row with alias')
+})
+
 test('rows are sized in proportion to the source distances', () => {
   const plan = planGrid([box('a', 0, 500, 0, 60), box('b', 0, 500, 60, 120), box('c', 0, 500, 300, 360)])
   assert.deepEqual(plan.rowSizes, [60, 60, 60], 'the empty space between b and c is not a row')

@@ -13,7 +13,8 @@ export async function checkCashierClosing(fixture, check, settle) {
   const rt = fixture.rt, name = 'w_cashiershift_closing'
   for (const definition of source.classes) {
     const fixes = fixClassData(definition.name, definition)
-    if (definition.name === name) check(fixes.length === 2, 'Cashier source corrections run through the production class-fix hook')
+    // one correction remains (deferred update flags); the guard returns are now decompiled correctly at the source
+    if (definition.name === name) check(fixes.length === 1, 'Cashier source corrections run through the production class-fix hook')
     definition.routines = new Map(Object.entries(definition.routines).map(([owner, routines]) => [owner, new Map(Object.entries(routines))]))
     rt.classes.set(definition.name, definition)
   }
@@ -168,7 +169,7 @@ export async function checkCashierClosing(fixture, check, settle) {
   clock.db = {
     query: async (sql, params) => {
       const last = source.statements.find((entry) => entry.into?.length === 1)
-      if (params.length || sql !== last.sql && sql !== 'SELECT localtimestamp(3)') return reject('Unexpected cashier date query')
+      if (params.length || sql !== last.sql && sql !== 'SELECT statement_timestamp()::timestamp(3)') return reject('Unexpected cashier date query')
       calls.push({ scope: 'clock', kind: 'query' })
       return { columns: [{ name: 'date', type: 'timestamp' }], rows: [[sql === last.sql ? state.lastDate : state.now]] }
     },

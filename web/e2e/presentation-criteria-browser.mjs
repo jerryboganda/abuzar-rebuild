@@ -103,7 +103,8 @@ export async function checkCriteriaSurfaces(fixture, check, settle) {
         check([...f.view.root.querySelectorAll('.surface-value')].map((cell) => cell.dataset.obj).join('|') ===
           visible.map((field) => field.object).join('|'), `${surface.name}: every visible field retains source order`)
         check(visible.every((field) => {
-          const label = f.model.def.objects.find((object) => object.name === field.labelObject).text.trim() || field.label
+          // Modern drops a caption's leading or trailing colon; the words stay exactly the source's
+          const label = (f.model.def.objects.find((object) => object.name === field.labelObject).text.trim() || field.label).replace(/^\s*:\s*|\s*:\s*$/g, '')
           return document.getElementById(f.cell(field.object).dataset.labelledby)?.textContent === label
         }), `${surface.name}: visible labels retain exact source terminology`)
         for (const field of visible.filter((field) => field.suffixObject)) {

@@ -153,11 +153,12 @@ export async function checkAutomaticChoices(fixture, check, settle) {
       const restored = await f.edit()
       check(f.view.choiceEdit.popup.open && !restored.hasAttribute('aria-invalid'), `${kind}: refocusing opens a fresh valid list`)
       if (kind === 'lookup') {
-        const expected = 'The selected lookup row changed. Reopen the field and choose its current value.'
-        f.expectedErrors.add(expected)
+        // A stale pick re-reads the list (fd56a16f): the removed row is gone, so nothing is committed and the user is asked to
+        // choose again from the refreshed list, without an application error box.
         f.child.model.deleteRow(1)
-        check(!await f.view.choiceEdit.choose(0) && selected(f) === 904 && f.errors[0] === expected,
-          'A removed child row cannot be committed from an automatic list')
+        check(!await f.view.choiceEdit.choose(0) && selected(f) === 904 && !f.errors.length &&
+          f.view.choiceEdit.popup.open,
+        'A removed child row cannot be committed from an automatic list')
       }
       await f.close()
     }
