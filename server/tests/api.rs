@@ -14,6 +14,14 @@ async fn call(app: &axum::Router, path: &str, body: Value) -> (StatusCode, Value
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
+async fn get(app: &axum::Router, path: &str) -> (StatusCode, Value) {
+    let req = Request::builder().method("GET").uri(path).body(Body::empty()).unwrap();
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
 fn app() -> Option<axum::Router> {
     std::env::var("DATABASE_URL").ok().map(|u| router(AppState::new(u)))
 }
@@ -22,7 +30,7 @@ fn app() -> Option<axum::Router> {
 async fn training_mode_disables_fiscalization_external_requests_and_raw_printing() {
     let app = router(AppState::with_training_mode("postgres://127.0.0.1:1/training".into(), true));
 
-    let (status, health) = call(&app, "/api/health", json!({})).await;
+    let (status, health) = get(&app, "/api/health").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(health["training"], true);
 
