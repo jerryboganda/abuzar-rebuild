@@ -347,3 +347,7 @@ the other 10 differed only by the `goto` cleanup, so the committed version stand
 
 Known remaining difference, not changed: PowerBuilder evaluates both sides of a real `and` / `or`; the interpreter
 short-circuits (the scripts keep nested `if`s merged into one `and`, which relies on that).
+
+After merging the menu and window overrides above with this commit (2026-11-29, local, no browser, no PostgreSQL): 986
+unit tests, the type check, UI inventory, the six derive `--check` tools, 40,344 routines parsed without error, main
+menu 265 of 265 and 2,062 of 2,062 windows opened headlessly all pass.
