@@ -43,12 +43,17 @@ pub struct Session {
 #[derive(Clone)]
 pub struct AppState {
     pub database_url: Arc<String>,
+    pub training_mode: bool,
     pub sessions: Arc<Mutex<HashMap<String, Arc<Mutex<Session>>>>>,
 }
 
 impl AppState {
     pub fn new(database_url: String) -> Self {
-        Self { database_url: Arc::new(database_url), sessions: Arc::new(Mutex::new(HashMap::new())) }
+        Self::with_training_mode(database_url, false)
+    }
+
+    pub fn with_training_mode(database_url: String, training_mode: bool) -> Self {
+        Self { database_url: Arc::new(database_url), training_mode, sessions: Arc::new(Mutex::new(HashMap::new())) }
     }
 
     /// drop sessions that were idle: `clean` ones (nothing written since the last COMMIT / ROLLBACK) after `idle_clean`, the others after
@@ -165,7 +170,12 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         Ok(mut c) => c.ping().await.is_ok(),
         Err(_) => false,
     };
-    Json(json!({"ok": true, "db": db, "sessions": st.sessions.lock().await.len()}))
+    Json(json!({
+        "ok": true,
+        "db": db,
+        "sessions": st.sessions.lock().await.len(),
+        "training": st.training_mode
+    }))
 }
 
 async fn open_session(State(st): State<AppState>, Json(req): Json<OpenReq>) -> Result<Json<Value>, ApiError> {

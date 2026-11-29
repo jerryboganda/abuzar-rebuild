@@ -19,6 +19,29 @@ fn app() -> Option<axum::Router> {
 }
 
 #[tokio::test]
+async fn training_mode_disables_fiscalization_external_requests_and_raw_printing() {
+    let app = router(AppState::with_training_mode("postgres://127.0.0.1:1/training".into(), true));
+
+    let (status, health) = call(&app, "/api/health", json!({})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(health["training"], true);
+
+    let (status, fiscal) = call(&app, "/api/fiscal", json!({"host":"127.0.0.1","port":9111,"data":"S1"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(fiscal["ok"], false);
+    assert_eq!(fiscal["error"], "Fiscalization is disabled in training mode");
+
+    let (status, inet) = call(&app, "/api/inet", json!({"url":"http://127.0.0.1:8524/api/IMSFiscal/Get"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(inet["ok"], false);
+    assert_eq!(inet["error"], "External service requests are disabled in training mode");
+
+    let (status, printing) = call(&app, "/api/print/raw", json!({"printer":"training-test","data":""})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(printing["error"]["message"], "Raw printing is disabled in training mode");
+}
+
+#[tokio::test]
 async fn session_transaction_semantics() {
     let Some(app) = app() else { return };
     let (_, s) = call(&app, "/api/session", json!({})).await;

@@ -30,6 +30,10 @@
 2. Tell the program where the database is: first line of `trader.conf` next to `trader-desktop.exe`
    (`postgres://user:password@host:5432/trader`) or the `DATABASE_URL` variable.  If neither is set, the app tries
    `postgres://postgres@127.0.0.1:5432/trader`.
+   To run an isolated training copy, add `TRAINING_MODE=1` as the second line of `trader.conf`. The desktop shows a
+   persistent training banner, disables fiscalization, external-service requests and raw printing, and confines app file
+   operations to the `training-files` folder beside the executable. Use a separate training database; training changes do
+   not sync to production.
 3. Start `trader-desktop.exe`.  Log in as **admin / admin** and change the password in the user administration window.
    Smoke check while the app is running: `http://127.0.0.1:8787/api/health` answers `ok` (the desktop embeds the data server on 127.0.0.1:8787).
 
