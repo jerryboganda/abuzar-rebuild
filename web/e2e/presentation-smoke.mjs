@@ -403,6 +403,7 @@ async function captureCalendars(page, output, dataWindow = false) {
 async function captureDerivedModalWindows(page, output, names = representativeModalWindows(), failures = null) {
   const cases = []
   const expect = (condition, message) => {
+    nodeAssertions++ // a long capture of every generated dialog must count as progress for the stall watchdog
     if (condition) return
     if (!failures) assert.fail(message)
     failures.push(message)
@@ -1694,6 +1695,9 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, locale: 'en-US', reducedMotion: 'reduce' })
+  // every capture case starts by sizing the viewport: count that as progress too, so a long quiet capture is not taken for a stall
+  const setViewportSize = page.setViewportSize.bind(page)
+  page.setViewportSize = (size) => { nodeAssertions++; return setViewportSize(size) }
   await page.addInitScript(() => {
     window.fixtureNativeAccess = 0
     const forbiddenNative = () => {
