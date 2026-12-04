@@ -842,6 +842,13 @@ export class WinView {
       if (radios.length) el = radios.find((r) => r.checked) ?? radios[0]
     }
     el.focus()
+    // the window is still being laid out when it takes its first focus: once it is, bring that field into view (a short window can
+    // have it below the fold)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!el.isConnected || document.activeElement !== el) return
+      const bounds = el.getBoundingClientRect(), area = this.client.getBoundingClientRect()
+      if (bounds.height && (bounds.top < Math.max(area.top, 0) || bounds.bottom > Math.min(area.bottom, innerHeight))) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }))
     if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked) return
     const group = el.closest('label')?.parentElement
     const radios = group ? [...group.querySelectorAll<HTMLInputElement>(':scope > label > input[type=radio]')] : [el]

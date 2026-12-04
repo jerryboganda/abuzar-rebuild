@@ -295,22 +295,29 @@ export function applyModernWindow(view: WinView): boolean {
   // A dialog the source drew wide (two columns of options, side-by-side lists) gets a wider card: its width follows the source width.
   const sourceWidth = Number(view.w.props?.get('width'))
   if (Number.isFinite(sourceWidth) && sourceWidth > 0) view.el.style.setProperty('--source-width', `${Math.round(sourceWidth * 0.21875)}px`)
-  // Tab moves through the window: bring the newly focused field fully into the scroll area. A programmatic redraw
-  // restores focus too, but must keep the user's scroll position.
-  let tabbing = false
-  view.el.addEventListener('keydown', (event) => {
-    if (event.key !== 'Tab') return
-    tabbing = true
-    setTimeout(() => { tabbing = false }, 0)
-  })
+  // Whatever takes the focus is brought into view (a field below the fold of a short window, the first field a dialog opens on, the field
+  // an asynchronous DataWindow editor or a Tab wrap moves to). The check repeats once the layout has settled; a field already in view
+  // never scrolls, so a redraw that restores the focus keeps the user's scroll position.
+  const reveal = (editor: HTMLElement) => {
+    if (!editor.isConnected || !editor.getClientRects().length) return
+    const bounds = editor.getBoundingClientRect(), area = view.client.getBoundingClientRect()
+    if (bounds.top < Math.max(area.top, 0) || bounds.bottom > Math.min(area.bottom, innerHeight)) editor.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  // A late reflow (fonts, text size, a DataWindow settling) can push the focused field out of view after it took the focus.
+  const clientContent = view.client.firstElementChild
+  if (clientContent && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && view.client.contains(active)) reveal(active)
+    }).observe(clientContent)
+  }
   view.el.addEventListener('focusin', (event) => {
-    if (!tabbing) return
     const target = event.target
     if (!(target instanceof HTMLElement) || !view.client.contains(target)) return
     const editor = target.closest<HTMLElement>('input,select,textarea,button,[tabindex]')
     if (!editor) return
-    const bounds = editor.getBoundingClientRect(), area = view.client.getBoundingClientRect()
-    if (bounds.top < area.top || bounds.bottom > area.bottom) editor.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    reveal(editor)
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (document.activeElement === editor) reveal(editor) }))
   })
   const close = view.el.querySelector('.tbar .cls')
   if (close) {

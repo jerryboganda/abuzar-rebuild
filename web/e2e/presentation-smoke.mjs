@@ -46,8 +46,8 @@ const visibleContrast = (form) => form.evaluate((root) => {
     return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
   }).reduce((total, value, index) => total + value * [.2126, .7152, .0722][index], 0)
   return [...root.querySelectorAll('.ttl,legend,.window-option span,.window-caption,.window-field label .ctl,.entry-control.st,.entry-order span,input,textarea,select,button,.surface-label,.surface-suffix,.surface-group-caption,.surface-help,.surface-required,.surface-value,.surface-band dt,.surface-band [role=textbox],th,.surface-status,.strip .t,.presentation-lookup h2,.presentation-lookup p,.lookup-search,.lookup-details summary,.lookup-details dt,.lookup-details dd,.lookup-grid-wrap td>span,.dw-choice-popup [role=option],.presentation-settings h2,.presentation-settings p,.presentation-settings label,.page [data-obj]')]
-    // check boxes and radio buttons carry no text (their value is "on"): their labels are measured instead
-    .filter((element) => element.getClientRects().length > 0 && !element.matches('input[type=checkbox],input[type=radio]')).map((element) => {
+    // check boxes, radio buttons and switches carry no text (their value is "on", a switch is a coloured track): their labels are measured instead
+    .filter((element) => element.getClientRects().length > 0 && !element.matches('input[type=checkbox],input[type=radio],button[role=switch]')).map((element) => {
       let ancestor = element
       let background = getComputedStyle(ancestor).backgroundColor
       // a gradient background (primary buttons) paints over the background colour: measure against its colour stops
@@ -110,8 +110,13 @@ async function capturePrintSettings(page, output) {
       await dialog.getByRole('button', { name: 'Save settings', exact: true }).click()
       await page.setViewportSize({ width, height })
       await open()
+      // the per-document layouts sit in a collapsed "Document layouts" section: its summary is the next tab stop after Print layout
+      const more = dialog.locator('details.ds-set-more')
+      if (!await more.evaluate((element) => element.open)) await more.locator('summary').click()
       const familyNames = await dialog.locator('select[name^="printFamily:"]').evaluateAll((fields) => fields.map((field) => field.name))
       await dialog.locator('select[name=printMode]').focus()
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), 'SUMMARY', 'Document layouts section follows Print layout in the keyboard order')
       for (const name of familyNames) {
         await page.keyboard.press('Tab')
         assert.equal(await page.evaluate(() => document.activeElement.name), name, 'Document layout keyboard order follows its labels')
@@ -146,13 +151,20 @@ async function capturePrintSettings(page, output) {
         `Document layout selections remain readable: ${JSON.stringify({ theme, scale, width, ...layout })}`)
       assert.ok(layout.fields.every((field) => field.fontSize === 14 * scale / 100))
       const contrast = await visibleContrast(dialog)
-      assert.ok(contrast.length && contrast.every((ratio) => ratio >= 4.5), 'Document preference text meets contrast requirements')
+      assert.ok(contrast.length && contrast.every((ratio) => ratio >= 4.5), `Document preference text meets contrast requirements: ${theme}/${scale}/${width} lowest ${JSON.stringify(await lowestContrast(page))} of ${contrast.length}`)
       await dialog.locator('select[name="printFamily:item-label"]').focus()
       await page.keyboard.press('End')
       assert.equal(await dialog.locator('select[name="printFamily:item-label"]').inputValue(), 'classic',
         'Keyboard cannot select a blocked Modern label template')
-      await page.keyboard.press('Tab')
-      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Cancel')
+      // after the last document layout come the maintenance buttons (when the session has those commands), then the footer in order:
+      // Restore defaults, Cancel, Save settings
+      const stops = []
+      for (let step = 0; step < 6 && stops.at(-1) !== 'Cancel'; step++) {
+        await page.keyboard.press('Tab')
+        stops.push(await page.evaluate(() => document.activeElement.textContent))
+      }
+      assert.equal(stops.at(-1), 'Cancel', `Tab order after the last document layout reaches Cancel: ${JSON.stringify(stops)}`)
+      assert.equal(stops.at(-2), 'Restore defaults', `Restore defaults comes right before Cancel: ${JSON.stringify(stops)}`)
       await page.keyboard.press('Enter')
       await open()
       assert.equal(await dialog.locator('select[name="printFamily:item-label"]').inputValue(), '',
@@ -264,7 +276,8 @@ async function checkCalendarInput(page) {
     await page.waitForFunction(() => document.querySelector('.modern-calendar-window [aria-selected=true]')?.textContent === '29')
     await calendar.getByRole('button', { name: /^Today:/ }).click()
     assert.equal(await calendar.locator('[aria-selected=true]').getAttribute('aria-current'), 'date')
-    await calendar.getByRole('button', { name: 'Close window', exact: true }).click()
+    // the calendar window has Ok and Cancel, no title-bar cross: Cancel leaves the field as it was
+    await calendar.getByRole('button', { name: 'Cancel', exact: true }).click()
     await calendar.waitFor({ state: 'detached' })
     assert.equal(await field.inputValue(), '31/03/2024 21:22:23')
   } finally { await page.evaluate(() => window.criteriaWindowPreview.close()) }
@@ -454,6 +467,7 @@ async function captureCriteriaWindows(page, output, surfaces = CRITERIA_WINDOW_S
     for (const [theme, scale, width, height] of [
       ['light', 100, 1366, 768], ['dark', 200, 1366, 768], ['dark', 200, 683, 384], ['dark', 200, 320, 768],
     ]) {
+      if (process.env.SMOKE_TRACE) console.error(`[trace] ${new Date().toISOString().slice(11, 19)} heap=${await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1e6))}MB dom=${await page.evaluate(() => document.getElementsByTagName('*').length)} ${surface.name} ${reveal ? 'options' : 'default'} ${theme}/${scale}/${width}`)
       await page.setViewportSize({ width, height })
       await page.evaluate(async ({ name, theme, scale, reveal }) => {
         await window.openCriteriaWindowPreview(name)
@@ -553,14 +567,17 @@ async function captureCriteriaWindows(page, output, surfaces = CRITERIA_WINDOW_S
             if (/not attached/.test(error.message)) continue
             throw error
           }
-          const reveal = await control.evaluate((element) => {
+          const revealState = () => control.evaluate((element) => {
             const bounds = element.getBoundingClientRect()
             // A control larger than the viewport (a list box at 200%) cannot fit: its start edge must then be in view.
             const axis = (start, end, size) => end - start > size ? start >= 0 && start <= size - 40 : start >= 0 && end <= size + 1
             return { ok: axis(bounds.left, bounds.right, innerWidth) && axis(bounds.top, bounds.bottom, innerHeight),
-              element: `${element.tagName}.${element.className}[${element.closest('[data-obj]')?.dataset.obj ?? ''}] focused=${document.activeElement === element} active=${document.activeElement?.tagName}.${document.activeElement?.className}`,
+              element: `${element.tagName}.${element.className}[${element.closest('[data-obj]')?.dataset.obj ?? ''}] focused=${document.activeElement === element}`,
               bounds: [bounds.left, bounds.top, bounds.right, bounds.bottom].map(Math.round), viewport: [innerWidth, innerHeight] }
           })
+          // the window scrolls the focused control into view once the reflow its focus causes has settled
+          let reveal = await revealState()
+          for (let wait = 0; !reveal.ok && wait < 20; wait++) { await page.waitForTimeout(50); reveal = await revealState() }
           assert.ok(reveal.ok, `${surface.name}/${width}: keyboard focus reveals fields and actions: ${JSON.stringify(reveal)}`)
           const ring = await control.evaluate((element) => ({ ok: !element.matches('.ctl:focus-visible') ||
             getComputedStyle(element).outlineStyle === 'solid' && parseFloat(getComputedStyle(element).outlineWidth) >= 2,
@@ -1112,6 +1129,8 @@ async function captureCriteria(page, output) {
       const contrast = await visibleContrast(root)
       assert.ok(contrast.length && contrast.every(value => value >= 4.5), `${surface.name}/${width}: criteria text contrast`)
       for (const field of surface.fields.filter(field => field.suffixObject)) {
+        // a render still pending replaces the caption element: let it finish before the element is scrolled to
+        await page.waitForFunction(() => !window.criteriaPreview.view.scheduled && !window.criteriaPreview.view.rendering)
         const suffix = root.locator(`[data-surface-suffix="${field.suffixObject}"]`)
         await suffix.scrollIntoViewIfNeeded()
         assert.ok(await suffix.evaluate(element => {
@@ -1643,7 +1662,9 @@ const focusedDateOptions = process.argv[4] === '--date-options-only'
 const focusedDateChoices = process.argv[4] === '--date-choices-only'
 const focusedCalendar = process.argv[4] === '--calendar-only'
 const focusedDataWindowCalendar = process.argv[4] === '--datawindow-calendar-only'
-const focusedDateNames = focusedCalendar ? ['w_arg_sdate', 'w_arg_sdate_notime', 'w_arg_sdate_ldate', 'w_arg_ason'] :
+// SMOKE_SURFACE=<regexp> narrows --criteria-windows-only to the matching windows; SMOKE_TRACE=1 names each capture case on stderr
+const focusedDateNames = focusedCriteriaWindows && process.env.SMOKE_SURFACE ?
+  CRITERIA_WINDOW_SURFACES.filter((surface) => new RegExp(process.env.SMOKE_SURFACE).test(surface.name)).map((surface) => surface.name) : focusedCalendar ? ['w_arg_sdate', 'w_arg_sdate_notime', 'w_arg_sdate_ldate', 'w_arg_ason'] :
   (focusedDateChoices ? DATE_CHOICE_CRITERIA_WINDOWS :
   focusedDateOptions ? DATE_OPTION_CRITERIA_WINDOWS : []).map((owner) => owner.name)
 const criteriaWindowResult = focusedCalendar ? 'calendar-result.json' : focusedDateChoices ? 'date-choice-result.json' :
@@ -3664,7 +3685,10 @@ try {
     try { return await run() } catch (error) {
       const first = String(error?.message ?? error).split(/\r?\n/)[0]
       tailFailures.push(`${label}: ${first.slice(0, 500)}`)
-      console.error(`STEP FAILED ${label}: ${first.slice(0, 300)}`)
+      // where it failed (the first frames of the script) and what the page showed, so the CI log alone is enough to diagnose
+      const frames = String(error?.stack ?? '').split(/\r?\n/).filter((line) => /presentation-[\w-]+\.mjs:\d+/.test(line)).slice(0, 4).map((line) => line.trim()).join(' | ')
+      const dialogs = await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.className).join(',')).catch(() => '?')
+      console.error(`STEP FAILED ${label}: ${first.slice(0, 300)} @ ${frames} [open dialogs: ${dialogs}]`)
     }
   }
   await soft('captureWindows', () => captureWindows('light', 'compact', 100, [[1366, 768]]))
