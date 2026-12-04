@@ -3657,94 +3657,111 @@ try {
       }
     }
   }
-  await captureWindows('light', 'compact', 100, [[1366, 768]])
-  await captureCalculators('light', 'compact', 100, [[1366, 768]])
-  await captureEntries('light', 'compact', 100, [[1366, 768]])
-  await captureSingleEntries('light', 'compact', 100, [[1366, 768]], 'w_message_form')
+  // One failing step must not hide the steps after it: every step below records its failure and the run goes on, so a single
+  // (hours-long) run lists all failures; the aggregate assertion after the accessibility scan fails the run.
+  const tailFailures = []
+  const soft = async (label, run) => {
+    try { return await run() } catch (error) {
+      const first = String(error?.message ?? error).split(/\r?\n/)[0]
+      tailFailures.push(`${label}: ${first.slice(0, 500)}`)
+      console.error(`STEP FAILED ${label}: ${first.slice(0, 300)}`)
+    }
+  }
+  await soft('captureWindows', () => captureWindows('light', 'compact', 100, [[1366, 768]]))
+  await soft('captureCalculators', () => captureCalculators('light', 'compact', 100, [[1366, 768]]))
+  await soft('captureEntries', () => captureEntries('light', 'compact', 100, [[1366, 768]]))
+  await soft('captureSingleEntries', () => captureSingleEntries('light', 'compact', 100, [[1366, 768]], 'w_message_form'))
   for (const name of ['w_checklistitem_form', 'w_shift_form', 'w_taxcategory_form', 'w_resourcecategory_form', 'w_grade_form', 'w_goodscompany_form']) {
-    await captureSingleEntries('light', 'compact', 100, [[1366, 768]], name)
+    await soft('captureSingleEntries', () => captureSingleEntries('light', 'compact', 100, [[1366, 768]], name))
   }
-  await captureContacts('light', 'compact', 100, [[1366, 768]])
-  await captureContactCards('light', 'compact', 100, [[1366, 768]])
-  await page.evaluate(() => window.openPresentationEntryPreview())
-  const beforeAppearance = await page.evaluate(() => window.presentationEntryPreview.control('dw_detail').model.getItem(1, 'name'))
-  await page.locator('.modern-entry-window [role=textbox][data-obj=name]').click()
-  await page.locator('.modern-entry-window .surface-editor').fill('Synthetic appearance draft')
-  assert.equal(await page.locator('.modern-entry-window .surface-editor').inputValue(), 'SYNTHETIC APPEARANCE DRAFT',
-    'The appearance draft follows the source uppercase rule before settings change')
-  await openAppearance(page)
-  for (const name of ['Next sign-in interface', 'Theme', 'Density', 'Text size', 'Print layout']) {
-    assert.equal(await page.getByRole('combobox', { name, exact: true }).count(), 1, `Explicit accessible name for ${name}`)
-  }
-  await page.getByLabel('Theme', { exact: true }).selectOption('dark')
-  await page.getByLabel('Density', { exact: true }).selectOption('comfortable')
-  await page.getByLabel('Text size', { exact: true }).selectOption('200')
-  await page.getByRole('button', { name: 'Save settings', exact: true }).click()
-  assert.equal(await page.locator('.modern-entry-window').getAttribute('data-theme'), 'dark',
-    'Saved appearance settings reach the composed entry window, not only its DataWindows')
-  await page.waitForFunction(() => {
-    const f = window.presentationEntryPreview
-    const view = f.view.ctlViews.get(f.control('dw_detail')).dw
-    return view.editor?.value === 'SYNTHETIC APPEARANCE DRAFT'
-  })
-  assert.equal(await page.evaluate(() => window.presentationEntryPreview.control('dw_detail').model.getItem(1, 'name')),
-    beforeAppearance, 'Changing appearance preserves the draft without storing it')
-  await page.evaluate(() => window.presentationEntryPreview.close())
-  assert.equal(await page.locator('.modern-surface').first().evaluate((root) => getComputedStyle(root).fontSize), '28px',
-    'Saved appearance settings reach live Modern DataWindow surfaces')
-  await openAppearance(page)
-  await page.screenshot({ path: resolve(output, 'appearance-dark-200.png') })
-  await page.getByRole('button', { name: 'Save settings', exact: true }).focus()
-  await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.name), 'mode', 'Appearance traps forward keyboard focus')
-  await page.keyboard.press('Shift+Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Save settings', 'Appearance traps reverse keyboard focus')
-  for (const [width, height] of [[683, 384], [320, 768]]) {
-    await page.setViewportSize({ width, height })
-    await page.getByRole('button', { name: 'Save settings', exact: true }).focus()
+  await soft('captureContacts', () => captureContacts('light', 'compact', 100, [[1366, 768]]))
+  await soft('captureContactCards', () => captureContactCards('light', 'compact', 100, [[1366, 768]]))
+  await soft('Appearance dialog', async () => {
+    await page.evaluate(() => window.openPresentationEntryPreview())
+    const beforeAppearance = await page.evaluate(() => window.presentationEntryPreview.control('dw_detail').model.getItem(1, 'name'))
+    await page.locator('.modern-entry-window [role=textbox][data-obj=name]').click()
+    await page.locator('.modern-entry-window .surface-editor').fill('Synthetic appearance draft')
+    assert.equal(await page.locator('.modern-entry-window .surface-editor').inputValue(), 'SYNTHETIC APPEARANCE DRAFT',
+      'The appearance draft follows the source uppercase rule before settings change')
+    await openAppearance(page)
+    for (const name of ['Next sign-in interface', 'Theme', 'Density', 'Text size', 'Print layout']) {
+      assert.equal(await page.getByRole('combobox', { name, exact: true }).count(), 1, `Explicit accessible name for ${name}`)
+    }
+    await page.locator('select[name="theme"]').selectOption('dark') // the cards and segments share these labels, so the named selects are the form values
+    await page.locator('select[name="density"]').selectOption('comfortable')
+    await page.locator('select[name="textSize"]').selectOption('200')
+    await page.getByRole('button', { name: 'Save settings', exact: true }).click()
+    assert.equal(await page.locator('.modern-entry-window').getAttribute('data-theme'), 'dark',
+      'Saved appearance settings reach the composed entry window, not only its DataWindows')
     await page.waitForFunction(() => {
-      const dialog = document.querySelector('dialog[open]')
-      const rect = document.activeElement.getBoundingClientRect()
-      return dialog.scrollWidth <= dialog.clientWidth && rect.top >= 0 && rect.bottom <= innerHeight
-    }, null, { timeout: 5000 }).catch((error) => {
-      throw new Error(`Settings overflow or obscure focus at ${width}x${height} and 200% text`, { cause: error })
+      const f = window.presentationEntryPreview
+      const view = f.view.ctlViews.get(f.control('dw_detail')).dw
+      return view.editor?.value === 'SYNTHETIC APPEARANCE DRAFT'
     })
-  }
-  await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('dialog').count(), 0, 'Escape closes Appearance without saving')
-  await captureWindows('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]])
-  await captureCalculators('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]])
-  await captureEntries('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]])
-  await captureSingleEntries('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]], 'w_manufacturertype_form')
+    assert.equal(await page.evaluate(() => window.presentationEntryPreview.control('dw_detail').model.getItem(1, 'name')),
+      beforeAppearance, 'Changing appearance preserves the draft without storing it')
+    await page.evaluate(() => window.presentationEntryPreview.close())
+    assert.equal(await page.locator('.modern-surface').first().evaluate((root) => getComputedStyle(root).fontSize), '28px',
+      'Saved appearance settings reach live Modern DataWindow surfaces')
+    await openAppearance(page)
+    await page.screenshot({ path: resolve(output, 'appearance-dark-200.png') })
+    await page.getByRole('button', { name: 'Save settings', exact: true }).focus()
+    await page.keyboard.press('Tab')
+    // the first tab stop is the first visible, enabled control (the Light theme card; the named selects are tabindex -1)
+    assert.ok(await page.evaluate(() => {
+      const dialog = document.querySelector('dialog[open]')
+      const first = [...dialog.querySelectorAll('button,select,input,textarea,a[href],[tabindex]')].find((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length)
+      return document.activeElement === first
+    }), 'Appearance traps forward keyboard focus')
+    await page.keyboard.press('Shift+Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Save settings', 'Appearance traps reverse keyboard focus')
+    for (const [width, height] of [[683, 384], [320, 768]]) {
+      await page.setViewportSize({ width, height })
+      await page.getByRole('button', { name: 'Save settings', exact: true }).focus()
+      await page.waitForFunction(() => {
+        const dialog = document.querySelector('dialog[open]')
+        const rect = document.activeElement.getBoundingClientRect()
+        return dialog.scrollWidth <= dialog.clientWidth && rect.top >= 0 && rect.bottom <= innerHeight
+      }, null, { timeout: 5000 }).catch((error) => {
+        throw new Error(`Settings overflow or obscure focus at ${width}x${height} and 200% text`, { cause: error })
+      })
+    }
+    await page.keyboard.press('Escape')
+    assert.equal(await page.getByRole('dialog').count(), 0, 'Escape closes Appearance without saving')
+  })
+  await soft('captureWindows', () => captureWindows('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]]))
+  await soft('captureCalculators', () => captureCalculators('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]]))
+  await soft('captureEntries', () => captureEntries('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]]))
+  await soft('captureSingleEntries', () => captureSingleEntries('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]], 'w_manufacturertype_form'))
   for (const name of ['w_checklistitem_form', 'w_shift_form', 'w_taxcategory_form', 'w_resourcecategory_form', 'w_grade_form', 'w_goodscompany_form']) {
-    await captureSingleEntries('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]], name)
+    await soft('captureSingleEntries', () => captureSingleEntries('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]], name))
   }
-  await captureContacts('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]])
-  await captureContactCards('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]])
-  assert.equal(await page.evaluate(() => window.fixtureNativeAccess), 0, 'Preview interactions must not reach a containing desktop application')
-  assert.deepEqual(pageErrors, [])
-  assert.deepEqual(forbidden, [], 'Synthetic checks must not access a database or external server')
-  const criteriaCases = await captureCriteria(page, output)
-  await checkItemSelectionInput(page)
-  await checkNativeDateInput(page)
-  await checkCalendarInput(page)
-  await checkLookupCriteriaInput(page)
-  await checkReferenceCriteriaInput(page)
-  await checkNumericCriteriaInput(page)
-  await checkDateOptionInput(page)
-  await checkDateChoiceInput(page)
-  const criteriaWindowCases = await captureCriteriaWindows(page, output)
-  const derivedModalCases = await captureDerivedModalWindows(page, output)
-  const calendarCases = await captureCalendars(page, output)
-  await checkDataWindowCalendarInput(page)
-  const dataWindowCalendarCases = await captureCalendars(page, output, true)
-  const forcedColors = await checkForcedColors(page, output)
-  const printSettingsCases = await capturePrintSettings(page, output)
-  const printDocumentCases = await capturePrintDocuments(page, output)
-  assert.deepEqual(forcedColors.failures, [])
-  assert.deepEqual(pageErrors, [])
-  assert.deepEqual(forbidden, [])
-  assert.equal(await page.evaluate(() => window.fixtureNativeAccess), 0)
+  await soft('captureContacts', () => captureContacts('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]]))
+  await soft('captureContactCards', () => captureContactCards('dark', 'comfortable', 200, [[1366, 768], [683, 384], [320, 768]]))
+  await soft('check', async () => assert.equal(await page.evaluate(() => window.fixtureNativeAccess), 0, 'Preview interactions must not reach a containing desktop application'))
+  await soft('check', async () => assert.deepEqual(pageErrors, []))
+  await soft('check', async () => assert.deepEqual(forbidden, [], 'Synthetic checks must not access a database or external server'))
+  const criteriaCases = (await soft('captureCriteria', () => captureCriteria(page, output))) ?? []
+  await soft('checkItemSelectionInput', () => checkItemSelectionInput(page))
+  await soft('checkNativeDateInput', () => checkNativeDateInput(page))
+  await soft('checkCalendarInput', () => checkCalendarInput(page))
+  await soft('checkLookupCriteriaInput', () => checkLookupCriteriaInput(page))
+  await soft('checkReferenceCriteriaInput', () => checkReferenceCriteriaInput(page))
+  await soft('checkNumericCriteriaInput', () => checkNumericCriteriaInput(page))
+  await soft('checkDateOptionInput', () => checkDateOptionInput(page))
+  await soft('checkDateChoiceInput', () => checkDateChoiceInput(page))
+  const criteriaWindowCases = (await soft('captureCriteriaWindows', () => captureCriteriaWindows(page, output))) ?? []
+  const derivedModalCases = (await soft('captureDerivedModalWindows', () => captureDerivedModalWindows(page, output))) ?? []
+  const calendarCases = (await soft('captureCalendars', () => captureCalendars(page, output))) ?? []
+  await soft('checkDataWindowCalendarInput', () => checkDataWindowCalendarInput(page))
+  const dataWindowCalendarCases = (await soft('captureCalendars', () => captureCalendars(page, output, true))) ?? []
+  const forcedColors = (await soft('checkForcedColors', () => checkForcedColors(page, output))) ?? { failures: [] }
+  const printSettingsCases = (await soft('capturePrintSettings', () => capturePrintSettings(page, output))) ?? []
+  const printDocumentCases = (await soft('capturePrintDocuments', () => capturePrintDocuments(page, output))) ?? []
+  await soft('check', async () => assert.deepEqual(forcedColors.failures, []))
+  await soft('check', async () => assert.deepEqual(pageErrors, []))
+  await soft('check', async () => assert.deepEqual(forbidden, []))
+  await soft('check', async () => assert.equal(await page.evaluate(() => window.fixtureNativeAccess), 0))
   await writeFile(resolve(output, 'result.json'), JSON.stringify({ ...result, surfaceCases, windowCases, calculatorCases, calendarCases, dataWindowCalendarCases, entryCases, singleEntryCases, contactCases, contactCardCases, dropdownCases, editableLookupCases, automaticChoiceCases, selectorVariantCases, transactionBandCases, associatedInvoiceCases, cashierCases, paymentCases, categoryCases, criteriaCases, criteriaWindowCases, derivedModalCases, printSettingsCases, printDocumentCases, forcedColors, accessibility: { scanner: axeSource ? 'axe-core' : 'not installed', cases: axeCases }, performanceSamples: await page.evaluate(() => window.presentationPerformance ?? []), skippedTextChecks: await page.evaluate(() => window.singleEntrySkippedText ?? []), pageErrors, forbidden }, null, 2) + '\n')
   console.log(`Presentation: ${result.passed} browser assertions; four viewport sizes; ${surfaceCases.length} surface, ${windowCases.length} dialog, ${calculatorCases.length} calculator, ${calendarCases.length} calendar, ${dataWindowCalendarCases.length} DataWindow-calendar, ${entryCases.length} aging-entry, ${singleEntryCases.length} single-entry, ${contactCases.length} contact-group, ${contactCardCases.length} contact-card, ${dropdownCases.length} editable-dropdown, ${editableLookupCases.length} editable-lookup, ${automaticChoiceCases.length} automatic-choice, ${selectorVariantCases.length} selector-variant, ${transactionBandCases.length} transaction-band, ${associatedInvoiceCases.length} associated-invoice, ${cashierCases.length} cashier, ${paymentCases.length} payment, ${categoryCases.length} category, ${criteriaCases.length} criteria, ${criteriaWindowCases.length} criteria-window and ${derivedModalCases.length} generated-window appearance cases; no database or external requests.`)
   {
@@ -3753,6 +3770,7 @@ try {
     for (const line of serious.slice(0, 40)) console.log('  ' + line)
     assert.deepEqual(serious, [], 'Generated Modern dialogs have no serious or critical automated WCAG violation')
   }
+  assert.deepEqual(tailFailures, [], 'Every step after the light-theme captures passed (all failed steps are listed here)')
   }
   }
   }
