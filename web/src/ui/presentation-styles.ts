@@ -483,7 +483,7 @@ export const PRESENTATION_CSS = `
 .mh-context .mh-user {display:flex;align-items:center;gap:8px;padding:3px 10px 3px 3px;border-radius:999px;background:var(--p-chrome-hover);border:0;}
 .mh-context .mh-avatar {width:26px;height:26px;border-radius:50%;background:var(--p-accent);color:var(--p-on-accent);display:grid;place-items:center;font-size:.75em;font-weight:600;}
 .mh-context :focus-visible {outline:2px solid var(--p-chrome-text);outline-offset:2px;}
-.mh-popover {position:fixed;z-index:40;min-width:230px;max-width:calc(100vw - 16px);background:var(--p-surface);color:var(--p-text);border:1px solid var(--p-line);border-radius:10px;box-shadow:0 12px 32px #0003;padding:6px;}
+.mh-popover {position:fixed;z-index:1000;min-width:230px;max-width:calc(100vw - 16px);background:var(--p-surface);color:var(--p-text);border:1px solid var(--p-line);border-radius:10px;box-shadow:0 12px 32px #0003;padding:6px;}
 .mh-popover button {display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:6px;}
 .mh-popover button:hover:not(:disabled),.mh-popover button:focus-visible {background:var(--p-selected);outline:none;}
 .mh-popover button:disabled {opacity:.45;cursor:not-allowed;}

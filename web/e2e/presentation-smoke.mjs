@@ -87,7 +87,7 @@ async function openAppearance(page) {
   const button = page.getByRole('button', { name: 'Appearance', exact: true })
   if (await button.count()) return button.click()
   await page.locator('.presentation-header .mh-user').click()
-  await page.getByRole('menuitem', { name: 'Appearance?', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Appearance…', exact: true }).click()
 }
 
 async function capturePrintSettings(page, output) {
@@ -3197,10 +3197,29 @@ try {
         await grid.locator('.row[data-row="1"] [role=gridcell]').first().focus()
         await page.keyboard.press('Home')
         for (let column = 0; column < columns.length; column++) {
-          if (column) await page.keyboard.press('ArrowRight')
-          await page.waitForFunction((name) => document.activeElement?.dataset.obj === name, columns[column])
-          const cell = grid.locator(`.row[data-row="1"] [data-obj="${columns[column]}"]`)
-          assertGridFocus(await cell.evaluate(gridFocusState), `Contacts/${scale}/${width}/${columns[column]}`)
+          if (column) {
+            // an open drop-down editor keeps the arrow keys for its own text (Classic: the cursor moves inside the edit control),
+            // so Escape closes it and returns the focus to the cell before the walk goes on
+            if (await page.evaluate(() => document.activeElement?.classList.contains('surface-editor'))) await page.keyboard.press('Escape')
+            await page.keyboard.press('ArrowRight')
+          }
+          try {
+            // an always-listed choice column (contactcardcode) opens its editor as the cell takes the focus: the focus is then on
+            // that editor, inside the cell, which is the Classic behaviour of a drop-down column
+            await page.waitForFunction((name) => {
+              const active = document.activeElement
+              return active?.dataset.obj === name || (active?.classList.contains('surface-editor') && active.closest('[data-obj]')?.dataset.obj === name)
+            }, columns[column], { timeout: 10000 })
+          } catch (error) {
+            // report where the focus went instead of a bare timeout
+            const state = await page.evaluate(() => {
+              const active = document.activeElement
+              return { tag: active?.tagName, role: active?.getAttribute('role'), obj: active?.dataset?.obj, className: active?.className,
+                dialog: !!document.querySelector('dialog[open], [role=alertdialog], [role=dialog]'), text: (active?.textContent ?? '').slice(0, 60) }
+            })
+            throw new Error(`Contacts/${scale}/${width}: ArrowRight did not reach ${columns[column]} (column ${column + 1} of ${columns.length}: ${columns.join(', ')}); focus is ${JSON.stringify(state)}`, { cause: error })
+          }
+          assertGridFocus(await page.locator(':focus').evaluate(gridFocusState), `Contacts/${scale}/${width}/${columns[column]}`)
         }
         await record('Detail')
         await grid.locator('.row[data-row="1"] [data-obj=contactcardcode]').click()

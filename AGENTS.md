@@ -87,3 +87,14 @@ handoffs and checklists.
    blocked by required authorization or cannot safely be inferred, record the
    blocker and continue independent work; ask only when that approval or
    essential user-only information is unavoidable.
+3. **A failure never triggers a rerun of the whole browser suite**
+   (user-directed, 2026-12-04). The full suite takes hours. When a browser
+   check fails: (a) read the failure and fix it; (b) check the fix with the
+   smallest repro that exercises it (one function, one window, a generated
+   standalone script, a few minutes at most); (c) keep going and collect every
+   further failure before running anything long; (d) when the code scope is
+   fixed, run the full suite exactly once, preferably in GitHub Actions rather
+   than locally. After that single run, repeat only the failed part, never the
+   whole suite. Fix a stale or corrupted test (wrong label, lost character,
+   outdated expectation) the same way. Do not rerun the full suite to "see if
+   it is green now"; do not rerun it without the user's explicit request.

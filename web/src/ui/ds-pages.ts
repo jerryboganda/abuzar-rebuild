@@ -304,8 +304,8 @@ export const PAGES_CSS = `
 .ds-iav-lg {width:40px;height:40px;}
 .ds-sbar {width:90px;height:6px;border-radius:999px;background:var(--p-sunk);overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px;}
 .ds-sbar i {display:block;height:100%;border-radius:999px;}
-.ds-drawer-scrim {position:fixed;inset:0;background:var(--p-scrim);z-index:45;animation:ds-up .2s both;backdrop-filter:blur(2px);}
-.ds-drawer {position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--p-surface);color:var(--p-text);font:14px/1.5 var(--p-font);z-index:46;box-shadow:var(--p-shadow-lg);display:flex;flex-direction:column;animation:ds-slide-l .35s cubic-bezier(.2,.8,.2,1);}
+.ds-drawer-scrim {position:fixed;inset:0;background:var(--p-scrim);z-index:1100;animation:ds-up .2s both;backdrop-filter:blur(2px);}
+.ds-drawer {position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--p-surface);color:var(--p-text);font:14px/1.5 var(--p-font);z-index:1101;box-shadow:var(--p-shadow-lg);display:flex;flex-direction:column;animation:ds-slide-l .35s cubic-bezier(.2,.8,.2,1);}
 @keyframes ds-slide-l {from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
 .ds-drawer-h,.ds-drawer-f {display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--p-hair);}
 .ds-drawer-f {border-bottom:0;border-top:1px solid var(--p-hair);justify-content:flex-end;}
